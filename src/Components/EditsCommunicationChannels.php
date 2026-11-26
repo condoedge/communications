@@ -45,13 +45,45 @@ trait EditsCommunicationChannels
     /** The form of one channel. A form with its own fields for a channel overrides this and adds previousChannelField(). */
     protected function channelForm(CommunicationType $type, ?CommunicationTemplate $template, $trigger)
     {
-        return $type->handler($template)->getForm($trigger, $this->channelsContext());
+        return _Rows(
+            $type->handler($template)->getForm($trigger, $this->channelsContext()),
+            $this->removeChannelPanel($type, $template, $trigger),
+        );
     }
 
     /** Tells the next request which channel's fields it carries. */
     protected function previousChannelField(CommunicationType $type)
     {
         return _Hidden()->name('previous_communication_type', false)->value($type);
+    }
+
+    protected function removeChannelPanel(CommunicationType $type, ?CommunicationTemplate $template, $trigger)
+    {
+        if (!$template?->exists || !$this->canRemoveChannel($type, $trigger)) {
+            return null;
+        }
+
+        return _Panel($this->removeChannelLink($type))->id('remove-channel-panel');
+    }
+
+    /** A channel the editor may write can be removed while another one remains: the last one goes with its group. */
+    protected function canRemoveChannel(CommunicationType $type, $trigger): bool
+    {
+        return $this->removableChannel($type)
+            && $this->channelsFor($trigger)->contains($type)
+            && $this->channelsGroup()->communicationTemplates()->count() > 1;
+    }
+
+    /** A host whose form owns a channel's content, as the communication owns its email, keeps that channel. */
+    protected function removableChannel(CommunicationType $type): bool
+    {
+        return true;
+    }
+
+    protected function removeChannelLink(CommunicationType $type)
+    {
+        return _Link(__('communications.remove-channel', ['channel' => $type->label()]))->class('text-sm text-gray-600 mt-2')
+            ->selfGet('askToRemoveChannel', ['channel' => $type->value])->inPanel('remove-channel-panel');
     }
 
     public function saveAndGetNewForm()
@@ -80,6 +112,40 @@ trait EditsCommunicationChannels
             $this->channelsGroup()->findCommunicationTemplate($communicationType->value),
             $trigger,
         );
+    }
+
+    public function askToRemoveChannel($channel)
+    {
+        return _Flex(
+            _Html('communications.remove-channel-confirm')->class('text-sm'),
+            _Button('communications.remove')->outlined()->small()
+                ->selfPost('removeChannel', ['channel' => $channel])->inPanel('communication-type-form'),
+            _Link('communications.cancel')->class('text-sm')
+                ->selfGet('cancelRemoveChannel', ['channel' => $channel])->inPanel('remove-channel-panel'),
+        )->class('gap-3 flex-wrap mt-2');
+    }
+
+    public function cancelRemoveChannel($channel)
+    {
+        $type = CommunicationType::tryFrom((int) $channel);
+
+        abort_unless($type, 404);
+
+        return $this->removeChannelLink($type);
+    }
+
+    /** The channel's template is soft-deleted, so its send log still reads; its form reopens empty. */
+    public function removeChannel($channel)
+    {
+        $group = $this->channelsGroup();
+        $type = CommunicationType::tryFrom((int) $channel);
+
+        abort_unless($type, 404);
+        abort_unless($this->canRemoveChannel($type, $group->trigger), 403);
+
+        $group->findCommunicationTemplate($type->value)?->delete();
+
+        return $this->channelForm($type, null, $group->trigger);
     }
 
     public function saveAndGetNewFormTypes()

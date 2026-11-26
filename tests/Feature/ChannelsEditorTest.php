@@ -34,6 +34,19 @@ class ChannelsEditorTest extends TestCase
         return $group;
     }
 
+    protected function template(CommunicationTemplateGroup $group, CommunicationType $type): CommunicationTemplate
+    {
+        $template = new CommunicationTemplate;
+        $template->template_group_id = $group->id;
+        $template->type = $type;
+        $template->subject = ['en' => 'Subject'];
+        $template->content = ['en' => 'Content'];
+        $template->is_draft = 0;
+        $template->save();
+
+        return $template;
+    }
+
     public function test_leaving_a_channel_saves_it_on_the_group_the_host_names()
     {
         $group = $this->group();
@@ -65,6 +78,21 @@ class ChannelsEditorTest extends TestCase
         $this->assertSame('own-email-form', $host->saveAndGetNewForm());
     }
 
+    public function test_removing_a_channel_soft_deletes_its_template_and_reopens_it_empty()
+    {
+        Config::set('kompo-communications.channels.restricted-editor', []);
+        $group = $this->group();
+        $email = $this->template($group, CommunicationType::EMAIL);
+        $sms = $this->template($group, CommunicationType::SMS);
+
+        $form = (new ChannelsEditorHost($group))->removeChannel(CommunicationType::SMS->value);
+
+        $this->assertSame('package-form-of-sms', $form);
+        $this->assertTrue($sms->fresh()->trashed());
+        $this->assertFalse($email->fresh()->trashed());
+        $this->assertNull($group->fresh()->findCommunicationTemplate(CommunicationType::SMS->value));
+    }
+
     public function test_a_group_copies_its_templates_to_another_group_except_the_channels_left_out()
     {
         $from = $this->group();
@@ -87,6 +115,7 @@ class ChannelsEditorHost
 {
     use EditsCommunicationChannels {
         saveAndGetNewForm as public;
+        removeChannel as public;
     }
 
     /** @var array<int, mixed> */

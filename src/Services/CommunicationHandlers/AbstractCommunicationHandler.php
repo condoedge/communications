@@ -302,28 +302,25 @@ abstract class AbstractCommunicationHandler
         return in_array($this->communicableEventInterface(), $implements);
     }
 
-    /**
-     * Check if the communication is valid to save. It should also return true if the communication has a valid data to be a draft 
-     * @param mixed $attributes
-     * @return bool
-     */
+    /** Whether there is enough to save, even as a draft: one required attribute has a value. */
     public function validToSave($attributes = [])
     {
-        return (bool) collect($this->requiredAttributes())->first(function ($attribute) use ($attributes) {
-            return $attributes[$attribute] ?? $this->communication->$attribute;
-        });
+        return (bool) collect($this->requiredAttributes())->first(fn ($attribute) => $this->hasValue($attribute, $attributes));
     }
 
-    /**
-     * Return if the communication is a draft keeping in mind the required attributes
-     * @param mixed $attributes
-     * @return bool
-     */
+    /** A draft misses one of the required attributes. */
     public function isDraft($attributes = [])
     {
-        return !collect($this->requiredAttributes())->every(function ($attribute) use ($attributes) {
-            return $attributes[$attribute] ?? $this->communication->$attribute;
-        });
+        return !collect($this->requiredAttributes())->every(fn ($attribute) => $this->hasValue($attribute, $attributes));
+    }
+
+    /** Text in at least one language; an editor's empty paragraph is no text. */
+    protected function hasValue(string $attribute, array $attributes): bool
+    {
+        $value = $attributes[$attribute] ?? $this->communication->$attribute;
+
+        return collect(is_array($value) ? $value : [$value])
+            ->contains(fn ($text) => trim(html_entity_decode(strip_tags((string) $text)), " \t\n\r\0\x0B\u{A0}") !== '');
     }
 
     /**
