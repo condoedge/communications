@@ -124,22 +124,7 @@ class CommunicationTemplatesList extends WhiteTable
 
     protected function channelsCell(EffectiveTemplateResolution $resolution)
     {
-        $templates = $resolution->group?->communicationTemplates;
-
-        if (!$templates || $templates->isEmpty()) {
-            return _Html('—')->class('text-gray-400');
-        }
-
-        return _Flex(
-            $templates->map(function ($template) {
-                $isDraft = (bool) $template->is_draft;
-
-                return _Pill($template->type->label())
-                    ->class('text-xs font-medium')
-                    ->class($isDraft ? 'bg-red-100 text-red-700' : $template->type->color())
-                    ->when($isDraft, fn ($pill) => $pill->balloon('communications.complete-all-info'));
-            }),
-        )->class('gap-1 flex-wrap');
+        return $resolution->group?->channelPills() ?? _Html('—')->class('text-gray-400');
     }
 
     protected function sourceCell(EffectiveTemplateResolution $resolution)

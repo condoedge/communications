@@ -73,25 +73,10 @@ class CommunicationManualList extends WhiteTable
     {
         return _TableRow(
             _Html($group->title)->class('font-medium'),
-            $this->channelsCell($group),
+            $group->channelPills(),
             _Html(communicationDateTime($this->lastSent($group), __('communications.never'))),
             $this->actionsCell($group),
         );
-    }
-
-    protected function channelsCell(CommunicationTemplateGroup $group)
-    {
-        $templates = $group->communicationTemplates;
-
-        if ($templates->isEmpty()) {
-            return _Html('—')->class('text-gray-400');
-        }
-
-        return _Flex(
-            $templates->map(fn ($template) => _Pill($template->type->label())
-                ->class('text-xs font-medium')
-                ->class($template->is_draft ? 'bg-red-100 text-red-700' : $template->type->color())),
-        )->class('gap-1 flex-wrap');
     }
 
     protected function lastSent(CommunicationTemplateGroup $group): ?string

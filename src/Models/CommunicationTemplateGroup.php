@@ -303,4 +303,22 @@ class CommunicationTemplateGroup extends Model
 
         return parent::delete();
     }
+
+    // ELEMENTS
+    /** One pill per channel, in its colour, or red with a hint while that channel is a draft. */
+    public function channelPills()
+    {
+        $templates = $this->communicationTemplates;
+
+        if ($templates->isEmpty()) {
+            return _Html('—')->class('text-gray-400');
+        }
+
+        return _Flex(
+            $templates->map(fn ($template) => _Pill($template->type->labelKey())
+                ->class('text-xs font-medium')
+                ->class($template->is_draft ? 'bg-red-100 text-red-700' : $template->type->color())
+                ->when($template->is_draft, fn ($pill) => $pill->balloon('communications.complete-all-info'))),
+        )->class('gap-1 flex-wrap');
+    }
 }
