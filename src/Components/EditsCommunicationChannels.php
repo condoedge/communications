@@ -94,22 +94,28 @@ trait EditsCommunicationChannels
         $trigger = $this->channelsGroup()->trigger ?? request('trigger');
 
         return _Rows(
-            _ButtonGroup()->options(
-                    $this->channelsFor($trigger)
-                        ->mapWithKeys(fn($t) => [$t->value => $t->label()])
-                        ->all()
-                )
-                    ->optionClass('p-2 text-center')
-                    ->name('communication_type', false)
-                    ->default($this->openedChannel($trigger)->value)
-                    ->selfPost('saveAndGetNewForm')
-                    ->withAllFormValues()
-                    ->inPanel('communication-type-form'),
+            $this->channelPicker($trigger),
 
-                _Panel(
-                    $handler
-                )->id(id: 'communication-type-form')->class('mb-6'),
+            _Panel(
+                $handler
+            )->id(id: 'communication-type-form')->class('mb-6'),
         );
+    }
+
+    /** One button per channel; picking one saves the channel being left and loads the picked one's form. */
+    protected function channelPicker($trigger)
+    {
+        return _ButtonGroup()->options(
+                $this->channelsFor($trigger)
+                    ->mapWithKeys(fn($t) => [$t->value => $t->label()])
+                    ->all()
+            )
+            ->optionClass('p-2 text-center')
+            ->name('communication_type', false)
+            ->default($this->openedChannel($trigger)->value)
+            ->selfPost('saveAndGetNewForm')
+            ->withAllFormValues()
+            ->inPanel('communication-type-form');
     }
 
     protected function channelsFor($trigger)

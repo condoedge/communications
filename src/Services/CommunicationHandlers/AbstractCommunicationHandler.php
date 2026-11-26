@@ -9,6 +9,7 @@ use Condoedge\Communications\Models\CommunicationTemplate;
 use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Recipients\RecipientOverride;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\ChannelAware;
+use Condoedge\Communications\Services\Preview\CommunicationPreview;
 use Condoedge\Communications\Services\Suppression\SuppressionContext;
 use Condoedge\Communications\Services\Suppression\SuppressionPipeline;
 use Illuminate\Support\Collection;
@@ -86,6 +87,12 @@ abstract class AbstractCommunicationHandler
      * @return void
      */
     abstract public function notifyCommunicables(array $communicables, $params = []);
+
+    /** The message this recipient would get, built and not sent; null when the channel has no preview or would not reach them. */
+    public function preview($communicable, array $params): ?CommunicationPreview
+    {
+        return null;
+    }
 
     /**
      * Filter the communicables and notify them using `notifyCommunicables` method.
@@ -257,8 +264,8 @@ abstract class AbstractCommunicationHandler
         $attrs = $this->communication->getAttributes();
 
         return [
-            _Translatable('Subject')->name('subject', false)->default(json_decode($attrs['subject'] ?? '{}')),
-            _EnhancedEditor('Content')->name('content', false)->default(json_decode($attrs['content'] ?? '{}'))
+            _Translatable('communications.subject')->name('subject', false)->default(json_decode($attrs['subject'] ?? '{}')),
+            _EnhancedEditor('communications.content')->name('content', false)->default(json_decode($attrs['content'] ?? '{}'))
                 ->filterVarsToThisIds($this->editorVariableIds($trigger, $context)),
         ];
     }

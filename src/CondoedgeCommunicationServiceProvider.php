@@ -149,6 +149,12 @@ class CondoedgeCommunicationServiceProvider extends ServiceProvider
             )
         );
 
+        // A host whose layouts need more around a render binds its own subclass in its place.
+        $this->app->bind(
+            \Condoedge\Communications\Services\Preview\CommunicationPreviewServiceContract::class,
+            \Condoedge\Communications\Services\Preview\CommunicationPreviewService::class
+        );
+
         ContentReplacer::setPostProcessors([
             function ($result) {
                 if ($result instanceof MailElement) {

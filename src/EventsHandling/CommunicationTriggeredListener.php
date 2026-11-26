@@ -4,7 +4,6 @@ namespace Condoedge\Communications\EventsHandling;
 
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\TeamScopedCommunicableEvent;
-use Condoedge\Communications\Facades\ContextEnhancer;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Recipients\RecipientKey;
 use Condoedge\Communications\Services\Dispatch\CommunicationDispatchServiceContract;
@@ -203,24 +202,15 @@ class CommunicationTriggeredListener implements ShouldQueue
         // The manual path has no per-recipient team resolution, so stamp each send with its group's
         // own team — that is the sending team — so it shows in that team's send log / overview.
         $groups->each(function ($group) use ($event) {
-            $teams = array_filter([$group->team_id]);
-
-            if (!$teams) {
+            if (!$group->team_id) {
                 Log::warning('Manual communication group has no team; it will not appear in any team log or stat', [
                     'template_group_id' => $group->id,
                 ]);
             }
 
-            $params = ContextEnhancer::setContext(array_merge($event->getParams(), [
-                'trigger' => $event::class,
-                'trigger_instance' => $event,
-                'team_id' => $group->team_id,
-                'communication_teams' => $teams,
-                'teams_ids' => $teams,
+            $group->notify($event->getCommunicables(), null, TriggerContext::for($event, $group, [
                 'idempotency_key' => $this->idempotencyKey,
-            ]))->getEnhancedContext();
-
-            $group->notify($event->getCommunicables(), null, $params);
+            ]));
         });
     }
 
