@@ -10,6 +10,7 @@ use Condoedge\Communications\Models\CommunicationCategory;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
 use Condoedge\Communications\Services\CommunicationHandlers\AbstractCommunicationHandler;
 use Condoedge\Communications\Services\CommunicationHandlers\Layout\DefaultLayoutEmailCommunicable;
+use Condoedge\Communications\Services\Preview\CommunicationPreview;
 use Condoedge\Communications\Services\Suppression\UnsubscribeLinkGenerator;
 
 
@@ -97,25 +98,24 @@ class EmailCommunicationHandler extends AbstractCommunicationHandler
      */
     public function notifyCommunicables(array $communicables, $params = [])
     {
-        $layout = $params['layout'] ?? config('kompo-communications.email-layout', DefaultLayoutEmailCommunicable::class);
+        $layout = $this->emailLayout($params);
 
-        $this->sendEach($communicables, function ($communicable) use ($layout, $params) {
-            $perRecipientParams = ContextEnhancer::setCommunicable($communicable)->getEnhancedContext($params);
+        $this->sendEach($communicables, function ($communicable, $position) use ($layout, $params) {
+            $perRecipientParams = $this->paramsFor($communicable, $params);
 
-            $recipients = $this->deliverableAddresses($communicable);
+            if (isset($this->recipientRowIds[$position])) {
+                $perRecipientParams['communication_sending_recipient_id'] = $this->recipientRowIds[$position];
+            }
 
-            if ($recipients === []) {
+            $messages = $this->messagesTo($communicable, $perRecipientParams);
+
+            if ($messages === []) {
                 return 'no-email-address';
             }
 
             $locale = self::recipientLocale($communicable);
 
-            foreach ($this->messagesFor($recipients) as $to) {
-                // More than one address only ever shares a message when no link is owed at all.
-                $messageParams = count($to) === 1
-                    ? $this->withUnsubscribeParams($perRecipientParams, $to[0])
-                    : $perRecipientParams;
-
+            foreach ($messages as [$to, $messageParams]) {
                 $mail = Mail::to($to);
 
                 if ($locale) {
@@ -127,6 +127,61 @@ class EmailCommunicationHandler extends AbstractCommunicationHandler
 
             return null;
         });
+    }
+
+    /** The first message this recipient would get, rendered by its layout in their language. */
+    public function preview($communicable, array $params): ?CommunicationPreview
+    {
+        $layout = $this->emailLayout($params);
+
+        return self::withRecipientLocale($communicable, function () use ($communicable, $params, $layout) {
+            $message = $this->messagesTo($communicable, $this->paramsFor($communicable, $params))[0] ?? null;
+
+            if (!$message) {
+                return null;
+            }
+
+            $mail = new $layout($this->communication, $message[1]);
+            $html = (string) $mail->render();
+
+            return new CommunicationPreview((string) $mail->subject, $html, $this->plainTextOf($mail, $html));
+        });
+    }
+
+    /** The layout's own text part, else the HTML without its tags. */
+    protected function plainTextOf($mail, string $html): string
+    {
+        if ($mail->textView) {
+            return (string) view($mail->textView, $mail->buildViewData())->render();
+        }
+
+        return trim(html_entity_decode(strip_tags(preg_replace('#<(head|style)\b.*?</\1>#si', '', $html)), ENT_QUOTES | ENT_HTML5));
+    }
+
+    protected function emailLayout(array $params): string
+    {
+        return $this->layoutFrom($params, config('kompo-communications.email-layout', DefaultLayoutEmailCommunicable::class));
+    }
+
+    /**
+     * Each message this recipient becomes: its To: and the params its layout is built with. Empty
+     * when none of their addresses can be reached.
+     *
+     * @return array<int, array{0: string[], 1: array}>
+     */
+    protected function messagesTo($communicable, array $recipientParams): array
+    {
+        $recipients = $this->deliverableAddresses($communicable);
+
+        if ($recipients === []) {
+            return [];
+        }
+
+        // More than one address only ever shares a message when no link is owed at all.
+        return array_map(fn (array $to) => [
+            $to,
+            count($to) === 1 ? $this->withUnsubscribeParams($recipientParams, $to[0]) : $recipientParams,
+        ], $this->messagesFor($recipients));
     }
 
     /**

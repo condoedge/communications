@@ -4,7 +4,6 @@ namespace Condoedge\Communications\EventsHandling;
 
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\TeamScopedCommunicableEvent;
-use Condoedge\Communications\Facades\ContextEnhancer;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Recipients\RecipientKey;
 use Condoedge\Communications\Services\Dispatch\CommunicationDispatchServiceContract;
@@ -21,6 +20,9 @@ class CommunicationTriggeredListener implements ShouldQueue
     use InteractsWithQueue;
 
     public $deleteWhenMissingModels = true;
+
+    /** An event raised inside a transaction is queued once it commits, so the worker finds the rows the event names. */
+    public $afterCommit = true;
 
     /**
      * Window an event with an explicit getIdempotencyKey() stays deduplicated for. Only events that
@@ -39,6 +41,25 @@ class CommunicationTriggeredListener implements ShouldQueue
     protected ?string $idempotencyKey = null;
 
     protected ?string $claimOwner = null;
+
+    /** The queue reads these two as properties of a listener it builds without its constructor, so they are answered from the config. */
+    protected const QUEUE_OPTIONS = ['tries', 'timeout'];
+
+    public function __isset($name)
+    {
+        return $this->__get($name) !== null;
+    }
+
+    public function __get($name)
+    {
+        return in_array($name, self::QUEUE_OPTIONS, true) ? config('kompo-communications.queue.' . $name) : null;
+    }
+
+    /** @return int|int[]|null seconds before each new attempt */
+    public function backoff()
+    {
+        return config('kompo-communications.queue.backoff');
+    }
 
     /**
      * Route a fired trigger to its team(s) and send through the EffectiveTemplateResolver.
@@ -128,7 +149,9 @@ class CommunicationTriggeredListener implements ShouldQueue
     }
 
     /**
-     * Original manual-send path: notify the explicitly chosen (valid) groups with all communicables.
+     * Notify the explicitly chosen (valid) groups with all communicables. Deduplicated only when the
+     * event declares its own idempotency key, which its sendings then keep: the cache claim stops
+     * two runs at once, the sendings stop a later run from reaching anyone a second time.
      */
     protected function handleManual(CommunicableEvent $event): void
     {
@@ -145,26 +168,49 @@ class CommunicationTriggeredListener implements ShouldQueue
             return;
         }
 
+        if ($this->hasExplicitIdempotencyKey($event)) {
+            $this->idempotencyKey = $this->idempotencyKeyFor($event, collect());
+
+            if (!$this->claimIdempotencyKey($this->idempotencyKey, $event)) {
+                Log::info('Skipping duplicate communication dispatch', [
+                    'event' => get_class($event),
+                    'key' => $this->idempotencyKey,
+                ]);
+
+                return;
+            }
+        }
+
+        try {
+            $this->notifyGroups($groups, $event);
+        } catch (\Throwable $e) {
+            $this->releaseIdempotencyKey();
+
+            throw $e;
+        }
+    }
+
+    protected function hasExplicitIdempotencyKey(CommunicableEvent $event): bool
+    {
+        $raw = method_exists($event, 'getIdempotencyKey') ? $event->getIdempotencyKey() : null;
+
+        return is_scalar($raw) && (string) $raw !== '';
+    }
+
+    protected function notifyGroups(Collection $groups, CommunicableEvent $event): void
+    {
         // The manual path has no per-recipient team resolution, so stamp each send with its group's
         // own team — that is the sending team — so it shows in that team's send log / overview.
         $groups->each(function ($group) use ($event) {
-            $teams = array_filter([$group->team_id]);
-
-            if (!$teams) {
+            if (!$group->team_id) {
                 Log::warning('Manual communication group has no team; it will not appear in any team log or stat', [
                     'template_group_id' => $group->id,
                 ]);
             }
 
-            $params = ContextEnhancer::setContext(array_merge($event->getParams(), [
-                'trigger' => $event::class,
-                'trigger_instance' => $event,
-                'team_id' => $group->team_id,
-                'communication_teams' => $teams,
-                'teams_ids' => $teams,
-            ]))->getEnhancedContext();
-
-            $group->notify($event->getCommunicables(), null, $params);
+            $group->notify($event->getCommunicables(), null, TriggerContext::for($event, $group, [
+                'idempotency_key' => $this->idempotencyKey,
+            ]));
         });
     }
 

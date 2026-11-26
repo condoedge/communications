@@ -41,17 +41,20 @@ class DefaultVarSection
      * 
      * @param string $title
      * @param array $section
+     * @param string|null $classes The dropdown's classes; null keeps the default ones.
      * @return static
      */
-    public static function fromArray(string $title, array $section): self
+    public static function fromArray(string $title, array $section, ?string $classes = null): self
     {
-        return new self($title, links: collect(value: $section)->map(function($var){
+        $links = collect(value: $section)->map(function($var){
             self::validateVariable($var);
 
-            [$id, $link, $classes, $automaticHandling] = $var;
+            [$id, $link, $linkClasses, $automaticHandling] = $var;
 
-            return new DefaultVarLink($id, $link, $classes);
-        })->toArray());
+            return new DefaultVarLink($id, $link, $linkClasses);
+        })->toArray();
+
+        return $classes === null ? new self($title, $links) : new self($title, $links, $classes);
     }
 
     /**

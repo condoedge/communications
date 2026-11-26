@@ -22,12 +22,18 @@ enum CommunicationType: int
 
     public function label()
     {
+        return __($this->labelKey());
+    }
+
+    /** For a Kompo element, which translates its label itself: the English "Email" would read as the lang file email.php. */
+    public function labelKey(): string
+    {
         return match ($this) {
-            self::EMAIL => __('communications.communication-email'),
-            self::SMS => __('communications.communication-sms'),
-            self::TASK => __('communications.communication-task'),
-            self::DATABASE => __('communications.communication-dashboard'),
-            self::PUSH => __('communications.communication-push'),
+            self::EMAIL => 'communications.communication-email',
+            self::SMS => 'communications.communication-sms',
+            self::TASK => 'communications.communication-task',
+            self::DATABASE => 'communications.communication-dashboard',
+            self::PUSH => 'communications.communication-push',
         };
     }
 

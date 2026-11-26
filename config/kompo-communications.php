@@ -12,6 +12,18 @@ return [
     // The mailable class every email renders through unless the event passes its own `layout`.
     'email-layout' => \Condoedge\Communications\Services\CommunicationHandlers\Layout\DefaultLayoutEmailCommunicable::class,
 
+    // Shows deliveries, opens, clicks and bounces in the statistics. For a host that records them.
+    'engagement-stats' => false,
+
+    // How the queue runs the job that sends an event's communications. Null leaves it to the worker.
+    // Only an event that names its groups and declares an idempotency key is continued by a new
+    // attempt; any other event interrupted midway is sent again in full.
+    'queue' => [
+        'tries' => null,
+        'timeout' => null,
+        'backoff' => null,
+    ],
+
     'notification_button_handlers' => [
         \Kompo\Auth\Models\Monitoring\DefaultNotificationButtonHandler::class
             => 'communications.handler-default-single-button',

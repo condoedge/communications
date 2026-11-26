@@ -7,6 +7,7 @@ class VariablesManager
     protected $variables = [];
     protected $rawVariables = [];
     protected $sectionParser = DefaultVarSection::class;
+    protected $sectionClasses = [];
 
     protected $uniqueId;
 
@@ -61,6 +62,18 @@ class VariablesManager
         }
 
         $this->sectionParser = $sectionParser;
+
+        return $this;
+    }
+
+    /**
+     * The classes of some sections' dropdowns, by section key, given to the section parser in place of its default.
+     * @param array<string, string> $sectionClasses
+     * @return static
+     */
+    public function setSectionClasses(array $sectionClasses)
+    {
+        $this->sectionClasses = $sectionClasses;
 
         return $this;
     }
@@ -122,7 +135,7 @@ class VariablesManager
     public function automaticVarParsing(array $vars) 
     {
         return collect($vars)->map(callback: function($vars, $title){
-            return $this->sectionParser::fromArray($title, $vars)->getElementsParsed($this->uniqueId);
+            return $this->sectionParser::fromArray($title, $vars, $this->sectionClasses[$title] ?? null)->getElementsParsed($this->uniqueId);
         })->toArray();
     }
 }
