@@ -3,6 +3,7 @@
 namespace Condoedge\Communications\Services\Stats;
 
 use Condoedge\Communications\Models\CommunicationSendingRecipientStatus;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Services\Stats\Dto\StatsOverviewDto;
 use Condoedge\Communications\Services\Stats\Dto\TeamStatsDto;
 use Condoedge\Communications\Services\Stats\Dto\TriggerStatsDto;
@@ -101,6 +102,7 @@ class CommunicationStatsService implements CommunicationStatsServiceContract
         // each (these breakdown rows can sum past the deduped total — that is intentional).
         return DB::table(self::RECIPIENTS)
             ->whereNull(self::RECIPIENTS . '.deleted_at')
+            ->where(self::RECIPIENTS . '.is_test', 0)
             ->join(self::PIVOT, self::PIVOT . '.communication_sending_recipient_id', '=', self::RECIPIENTS . '.id')
             ->whereIn(self::PIVOT . '.team_id', $expanded)
             ->groupBy(self::PIVOT . '.team_id')
@@ -148,6 +150,7 @@ class CommunicationStatsService implements CommunicationStatsServiceContract
     {
         return DB::table(self::RECIPIENTS)
             ->whereNull(self::RECIPIENTS . '.deleted_at')
+            ->where(self::RECIPIENTS . '.is_test', 0)
             ->whereExists(fn ($query) => $query->from(self::PIVOT)
                 ->whereColumn(self::PIVOT . '.communication_sending_recipient_id', self::RECIPIENTS . '.id')
                 ->whereIn(self::PIVOT . '.team_id', $expanded));
@@ -186,7 +189,7 @@ class CommunicationStatsService implements CommunicationStatsServiceContract
     protected function triggerCounts(array $teamIds): array
     {
         $triggers = collect(config('kompo-communications.triggers', []))
-            ->reject(fn ($trigger) => method_exists($trigger, 'getSpecificCommunicationsIds'))
+            ->reject(fn ($trigger) => ComposedMessage::isSentBy($trigger))
             ->unique()
             ->values();
 

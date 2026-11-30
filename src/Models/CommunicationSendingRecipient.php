@@ -2,11 +2,14 @@
 
 namespace Condoedge\Communications\Models;
 
+use Condoedge\Communications\Models\Concerns\LeavesOutTestSends;
 use Condoedge\Utils\Models\Model;
 use Illuminate\Support\Facades\DB;
 
 class CommunicationSendingRecipient extends Model
 {
+    use LeavesOutTestSends;
+
     protected const TEAMS_PIVOT = 'communication_sending_recipient_teams';
 
     protected $casts = [
@@ -16,7 +19,7 @@ class CommunicationSendingRecipient extends Model
     // RELATIONSHIPS
     public function communicationSending()
     {
-        return $this->belongsTo(CommunicationSending::class)->withTrashed();
+        return $this->belongsTo(CommunicationSending::class)->withTrashed()->withTestSends();
     }
 
     public function recipient()

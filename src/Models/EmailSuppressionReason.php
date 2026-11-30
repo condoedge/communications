@@ -3,8 +3,7 @@
 namespace Condoedge\Communications\Models;
 
 /**
- * Why an address stopped receiving mail. Only USER_UNSUBSCRIBE is written today; the provider
- * feedback cases exist so bounce handling can reuse this table rather than start a second list.
+ * Why an address stopped receiving mail.
  */
 enum EmailSuppressionReason: string
 {

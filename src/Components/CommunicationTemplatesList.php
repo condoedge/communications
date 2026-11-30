@@ -4,8 +4,9 @@ namespace Condoedge\Communications\Components;
 
 use Condoedge\Communications\Facades\ContentReplacer;
 use Condoedge\Communications\Models\CommunicationSending;
-use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
+use Condoedge\Communications\Models\ComposedMessage;
+use Condoedge\Communications\Models\TemplateMessage;
 use Condoedge\Communications\Services\Grouping\TriggerGroupResolverContract;
 use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolution;
 use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolverContract;
@@ -14,13 +15,8 @@ use Condoedge\Utils\Kompo\Common\WhiteTable;
 use Kompo\Auth\Facades\TeamModel;
 
 /**
- * Inheritance-aware Templates tab: ONE ROW PER configured trigger (minus ManualTrigger and any
- * direct_usage groups). Each row's effective state (OWN / INHERITED / DISABLED / NONE) is resolved
- * for the viewing team through the single EffectiveTemplateResolver — the same decision the runtime
- * send path makes — and the offered actions follow that state.
- *
- * The group column + filter are driven by TriggerGroupResolverContract; the default Null resolver
- * collapses them away.
+ * The Templates tab: one row per trigger that sends a template message, in the state the resolver
+ * gives it for the viewing team (own, inherited, disabled, none), with the actions that state allows.
  */
 class CommunicationTemplatesList extends WhiteTable
 {
@@ -73,10 +69,9 @@ class CommunicationTemplatesList extends WhiteTable
         $search = mb_strtolower(trim((string) request('search')));
         $group = request('group');
 
-        // Rows are configured triggers, not DB rows. A hand-fired trigger (one that names its own
-        // groups, like ManualTrigger) is not template-able, so it never appears on the matrix.
+        // Rows are the configured triggers that send a template message.
         return collect(config('kompo-communications.triggers', []))
-            ->reject(fn ($trigger) => method_exists($trigger, 'getSpecificCommunicationsIds'))
+            ->reject(fn ($trigger) => ComposedMessage::isSentBy($trigger))
             ->filter(fn ($trigger) => $search === '' || str_contains(mb_strtolower($trigger::getName()), $search))
             ->filter(fn ($trigger) => blank($group) || optional($this->groups->groupFor($trigger))->value() === $group)
             ->when(request('not_owned', false), fn ($c) => $c->reject(fn ($trigger) => $this->ownGroupFor($trigger) !== null))
@@ -246,20 +241,7 @@ class CommunicationTemplatesList extends WhiteTable
     /** OWN only: suppress the trigger for this team and its subtree. */
     public function disableTrigger($trigger)
     {
-        $group = $this->ownGroupFor($trigger);
-
-        if ($group) {
-            $group->disabled = true;
-            $group->save();
-        } else {
-            // Bare suppression override — disabled groups never send, so they need no channels.
-            $group = new CommunicationTemplateGroup();
-            $group->trigger = $trigger;
-            $group->title = $trigger::getName();
-            $group->team_id = $this->teamId;
-            $group->disabled = true;
-            $group->save();
-        }
+        TemplateMessage::disableFor($trigger, (int) $this->teamId);
 
         $this->bustResolution($trigger);
     }
@@ -275,20 +257,7 @@ class CommunicationTemplatesList extends WhiteTable
     /** DISABLED only: clear the team's own suppression. */
     public function reEnableTrigger($trigger)
     {
-        $group = $this->ownGroupFor($trigger);
-
-        if (!$group) {
-            return;
-        }
-
-        // A bare suppression row (no channels) returns to inheritance when cleared; a real override
-        // that was turned off keeps its channels and just turns back on.
-        if ($group->communicationTemplates()->count() === 0) {
-            $group->delete();
-        } else {
-            $group->disabled = false;
-            $group->save();
-        }
+        TemplateMessage::enableFor($trigger, (int) $this->teamId);
 
         $this->bustResolution($trigger);
     }
@@ -310,25 +279,15 @@ class CommunicationTemplatesList extends WhiteTable
         return $this->resolver->resolve($trigger, (int) $this->teamId);
     }
 
-    protected function ownGroupFor(string $trigger): ?CommunicationTemplateGroup
+    protected function ownGroupFor(string $trigger): ?TemplateMessage
     {
-        return CommunicationTemplateGroup::forTrigger($trigger)
-            ->where('team_id', $this->teamId)
-            ->first();
+        return TemplateMessage::ownedBy((int) $this->teamId, $trigger);
     }
 
-    /**
-     * Build a team-owned group seeded from the default stub blades. createForTrigger persists a
-     * baseline (team_id NULL) row; we immediately re-stamp it to the viewing team. Safe here because
-     * NONE means no baseline existed, so there is nothing to overwrite.
-     */
-    protected function seedOwnedGroup(string $trigger): CommunicationTemplateGroup
+    /** A team-owned row seeded from the default stub blades. */
+    protected function seedOwnedGroup(string $trigger): TemplateMessage
     {
-        $group = CommunicationTemplateGroup::createForTrigger($trigger);
-        $group->team_id = $this->teamId;
-        $group->save();
-
-        return $group->refresh();
+        return TemplateMessage::createForTrigger($trigger, (int) $this->teamId);
     }
 
     /** Drop the per-request resolution cache so the immediate table refresh shows the new state. */

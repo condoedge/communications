@@ -3,6 +3,7 @@
 namespace Condoedge\Communications\Triggers;
 
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\Communicable;
 use Kompo\Modal;
 
@@ -78,7 +79,7 @@ class GenericManualTriggerForm extends Modal
 
     public function retrieveCommunication($id)
     {
-        $communication = CommunicationTemplateGroup::manualForTeam($this->teamId)->find($id);
+        $communication = ComposedMessage::manualForTeam($this->teamId)->find($id);
 
         if (!$communication) {
             return [];
@@ -91,7 +92,7 @@ class GenericManualTriggerForm extends Modal
 
     public function searchManualCommunications($search)
     {
-        $communications = CommunicationTemplateGroup::manualForTeam($this->teamId)
+        $communications = ComposedMessage::manualForTeam($this->teamId)
             ->where('title', 'like', "%$search%")->get();
 
         return $communications->pluck('title', 'id');
@@ -100,7 +101,7 @@ class GenericManualTriggerForm extends Modal
     /** The group must be one the current team owns — the model carries no team global scope. */
     protected function authorizedGroup($id): CommunicationTemplateGroup
     {
-        return CommunicationTemplateGroup::manualForTeam($this->teamId)->findOrFail($id);
+        return ComposedMessage::manualForTeam($this->teamId)->findOrFail($id);
     }
 
     /** A raw class string from the request is not a recipient model; only the offered options are. */

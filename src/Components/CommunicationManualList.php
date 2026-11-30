@@ -4,6 +4,7 @@ namespace Condoedge\Communications\Components;
 
 use Condoedge\Communications\Models\CommunicationSending;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Triggers\ManualTrigger;
 use Condoedge\Utils\Kompo\Common\WhiteTable;
 
@@ -53,9 +54,7 @@ class CommunicationManualList extends WhiteTable
     {
         $search = mb_strtolower(trim((string) request('search')));
 
-        // The team's own manual communications — many per team (the (team_id, trigger) uniqueness
-        // was relaxed for manual); the one-off direct_usage temps stay hidden.
-        return CommunicationTemplateGroup::manualForTeam($this->teamId, $this->trigger)
+        return ComposedMessage::manualForTeam($this->teamId, $this->trigger)
             ->when($search !== '', fn ($q) => $q->whereRaw('LOWER(title) LIKE ?', ["%{$search}%"]));
     }
 
@@ -157,6 +156,6 @@ class CommunicationManualList extends WhiteTable
      */
     protected function authorizedGroup($id): CommunicationTemplateGroup
     {
-        return CommunicationTemplateGroup::manualForTeam($this->teamId, $this->trigger)->findOrFail($id);
+        return ComposedMessage::manualForTeam($this->teamId, $this->trigger)->findOrFail($id);
     }
 }

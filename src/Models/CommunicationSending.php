@@ -2,6 +2,7 @@
 
 namespace Condoedge\Communications\Models;
 
+use Condoedge\Communications\Models\Concerns\LeavesOutTestSends;
 use Condoedge\Communications\Recipients\EmailGroup;
 use Condoedge\Communications\Recipients\RecipientKey;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
@@ -15,6 +16,8 @@ use Condoedge\Utils\Models\Model;
 
 class CommunicationSending extends Model
 {
+    use LeavesOutTestSends;
+
     /** Rows per bulk INSERT / UPDATE: 500 x ~11 columns stays far under MySQL's placeholder cap. */
     protected const INSERT_BATCH = 500;
 
@@ -31,7 +34,13 @@ class CommunicationSending extends Model
 
     public function recipients()
     {
-        return $this->hasMany(CommunicationSendingRecipient::class, 'communication_sending_id')->withTrashed();
+        return $this->hasMany(CommunicationSendingRecipient::class, 'communication_sending_id')->withTrashed()->withTestSends();
+    }
+
+    /** What the sending was made for, as the host names it: a campaign's envoi, for instance. */
+    public function source()
+    {
+        return $this->morphTo();
     }
 
     /**
@@ -54,7 +63,7 @@ class CommunicationSending extends Model
     /** The sending already made for this template and key, which the same key handled again continues. */
     public static function madeFor(CommunicationTemplate $communicationTemplate, string $idempotencyKey): ?static
     {
-        return static::withTrashed()
+        return static::withTrashed()->withTestSends()
             ->where('idempotency_key', $idempotencyKey)
             ->where('communication_template_id', $communicationTemplate->id)
             ->first();
@@ -143,6 +152,8 @@ class CommunicationSending extends Model
             $communicationSending->channel = $communicationTemplate->type?->value;
             $communicationSending->recipients_count = $communicables->count();
             $communicationSending->idempotency_key = $params['idempotency_key'] ?? null;
+            $communicationSending->source()->associate(($params['source'] ?? null) instanceof EloquentModel ? $params['source'] : null);
+            $communicationSending->is_test = empty($params['test']) ? 0 : 1;
             $communicationSending->save();
 
             $communicationSending->writeRecipientRows($communicables, $communicationTeams, $paramsTeamId);
@@ -178,6 +189,7 @@ class CommunicationSending extends Model
                     'communication_sending_id' => $this->id,
                     'position' => $position,
                     'status' => CommunicationSendingRecipientStatus::PENDING->value,
+                    'is_test' => $this->is_test,
                     'name' => secureCallCb(fn () => (string) $communicable->label()) ?: null,
                 ] + static::identityColumns($communicable);
 

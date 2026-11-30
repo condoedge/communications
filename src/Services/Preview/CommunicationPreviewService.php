@@ -6,6 +6,7 @@ use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\TeamScopedCommunicableEvent;
 use Condoedge\Communications\EventsHandling\TriggerContext;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolverContract;
 
@@ -59,8 +60,8 @@ class CommunicationPreviewService implements CommunicationPreviewServiceContract
      */
     protected function groupOf(CommunicableEvent $event): array
     {
-        if (method_exists($event, 'getSpecificCommunicationsIds')) {
-            $group = CommunicationTemplateGroup::forTrigger($event::class)->hasValid()
+        if (ComposedMessage::isSentBy($event)) {
+            $group = ComposedMessage::forTrigger($event::class)->hasValid()
                 ->whereIn('id', $event->getSpecificCommunicationsIds())
                 ->first();
 

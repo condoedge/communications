@@ -6,6 +6,7 @@ use Condoedge\Communications\Models\CommunicationCategory;
 use Condoedge\Communications\Models\CommunicationEmailSuppression;
 use Condoedge\Communications\Models\CommunicationPreference;
 use Condoedge\Communications\Models\CommunicationType;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Services\Grouping\TriggerGroupResolverContract;
 use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolverContract;
 use Illuminate\Support\Collection;
@@ -20,9 +21,9 @@ class CommunicationPreferenceService implements CommunicationPreferenceServiceCo
 
     public function offeredTriggersByGroup(int $teamId): Collection
     {
-        // A hand-fired trigger names its own groups: it has no template to resolve, and is always offered.
+        // A composed trigger has no template message to resolve, and is always offered.
         return collect(config('kompo-communications.triggers', []))
-            ->filter(fn (string $trigger) => method_exists($trigger, 'getSpecificCommunicationsIds') || $this->sendsEmail($trigger, $teamId))
+            ->filter(fn (string $trigger) => ComposedMessage::isSentBy($trigger) || $this->sendsEmail($trigger, $teamId))
             ->groupBy(fn (string $trigger) => (string) $this->groupOf($trigger));
     }
 

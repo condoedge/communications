@@ -2,6 +2,8 @@
 
 namespace Condoedge\Communications\Models;
 
+use Condoedge\Communications\EventsHandling\Contracts\DeclaresItsCategory;
+
 /**
  * What kind of mail a trigger produces, which decides whether an unsubscribe silences it.
  * Anything that declares no category resolves to TRANSACTIONAL, so forgetting to classify a
@@ -39,15 +41,23 @@ enum CommunicationCategory: string
 
     /**
      * Whether a recipient may turn this trigger's email off. A trigger overrides the default
-     * (anything but TRANSACTIONAL) by declaring a static canBeTakenOff().
+     * (anything but TRANSACTIONAL) by declaring a static canBeTakenOff(). $category is the send's own, when known.
      */
-    public static function canBeTakenOff(?string $trigger): bool
+    public static function canBeTakenOff(?string $trigger, ?self $category = null): bool
     {
         if ($trigger && method_exists($trigger, 'canBeTakenOff')) {
             return (bool) $trigger::canBeTakenOff();
         }
 
-        return self::forTrigger($trigger) !== self::TRANSACTIONAL;
+        return ($category ?? self::forTrigger($trigger)) !== self::TRANSACTIONAL;
+    }
+
+    /** The category of one send: the trigger instance's own when it declares one, else its class's. */
+    public static function forEvent(object|string|null $trigger): self
+    {
+        return $trigger instanceof DeclaresItsCategory
+            ? $trigger->category()
+            : static::forTrigger(is_object($trigger) ? $trigger::class : $trigger);
     }
 
     /**

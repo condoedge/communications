@@ -2,7 +2,7 @@
 
 namespace Condoedge\Communications\Components;
 
-use Condoedge\Communications\Models\CommunicationTemplateGroup;
+use Condoedge\Communications\Models\ComposedMessage;
 
 /**
  * CommunicationTemplateForm for a caller that already knows what it is composing: the trigger, the
@@ -39,7 +39,7 @@ class CommunicationTemplateForTriggerForm extends CommunicationTemplateForm
 
         // The id arrives raw, so it goes through the same scope the lists use: this team, this trigger.
         if ($groupId = request(static::GROUP_FIELD)) {
-            $this->model(CommunicationTemplateGroup::manualForTeam($this->teamId, $this->trigger)->findOrFail($groupId));
+            $this->model(ComposedMessage::manualForTeam($this->teamId, $this->trigger)->findOrFail($groupId));
 
             return;
         }

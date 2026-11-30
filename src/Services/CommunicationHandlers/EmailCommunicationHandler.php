@@ -133,6 +133,7 @@ class EmailCommunicationHandler extends AbstractCommunicationHandler
     public function preview($communicable, array $params): ?CommunicationPreview
     {
         $layout = $this->emailLayout($params);
+        $this->suppressionContext = $this->newSuppressionContext($params);
 
         return self::withRecipientLocale($communicable, function () use ($communicable, $params, $layout) {
             $message = $this->messagesTo($communicable, $this->paramsFor($communicable, $params))[0] ?? null;

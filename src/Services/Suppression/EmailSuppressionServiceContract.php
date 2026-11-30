@@ -14,9 +14,8 @@ use Condoedge\Communications\Models\EmailSuppressionReason;
 interface EmailSuppressionServiceContract
 {
     /**
-     * Whether this address has withdrawn consent for non-transactional mail.
-     *
-     * Callers decide the category question BEFORE asking this — a transactional send never asks.
+     * Whether this address is on the list, for any reason. A bounce blocks transactional mail too:
+     * ask `reasonsFor()` when the reason matters.
      */
     public function isSuppressed(string $email): bool;
 

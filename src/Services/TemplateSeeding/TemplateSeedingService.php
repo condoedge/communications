@@ -4,6 +4,8 @@ namespace Condoedge\Communications\Services\TemplateSeeding;
 
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
+use Condoedge\Communications\Models\ComposedMessage;
+use Condoedge\Communications\Models\TemplateMessage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +14,7 @@ class TemplateSeedingService implements TemplateSeedingServiceContract
     public function getMissingTriggers(): Collection
     {
         return collect(CommunicationTemplateGroup::getTriggers())
-            ->reject(fn ($trigger) => $this->baselineExists($trigger))
+            ->reject(fn ($trigger) => ComposedMessage::isSentBy($trigger) || $this->baselineExists($trigger))
             ->values();
     }
 
@@ -26,17 +28,15 @@ class TemplateSeedingService implements TemplateSeedingServiceContract
 
     public function seedChannelIntoExistingGroups(CommunicationType $type): Collection
     {
-        return CommunicationTemplateGroup::whereIn('trigger', CommunicationTemplateGroup::getTriggers())
-            ->where(fn ($q) => $q->whereNull('direct_usage')->orWhere('direct_usage', false))
+        return TemplateMessage::whereIn('trigger', CommunicationTemplateGroup::getTriggers())
             ->whereDoesntHave('communicationTemplates', fn ($q) => $q->withTrashed()->where('type', $type->value))
             ->get()
-            ->filter(fn (CommunicationTemplateGroup $group) => DB::transaction(function () use ($group, $type) {
+            ->filter(fn (TemplateMessage $group) => DB::transaction(function () use ($group, $type) {
                 if (!$group->seedChannelFromStub($type)) {
                     return false;
                 }
 
-                // The same finishing a fresh seed gets, or a DATABASE template added later would
-                // be the only one without its trigger's default button.
+                // A DATABASE template added later gets its trigger's default button, like a fresh seed.
                 if ($type === CommunicationType::DATABASE) {
                     $this->applyDatabaseDefaults($group);
                 }
@@ -48,16 +48,13 @@ class TemplateSeedingService implements TemplateSeedingServiceContract
 
     public function seedForTrigger(string $trigger): ?CommunicationTemplateGroup
     {
-        // Seeding targets the system baseline (team_id NULL) specifically, independent of whether a
-        // team already configured its own override. Scoping to the baseline is what makes this safe
-        // to run on every deploy: a team owning a group must not make the trigger look seeded and
-        // leave every other team resolving NONE.
+        // Only the default row counts: a team's own copy must not make the trigger look seeded.
         return DB::transaction(function () use ($trigger) {
             if ($this->baselineExists($trigger, lock: true)) {
                 return null;
             }
 
-            $group = CommunicationTemplateGroup::createForTrigger($trigger);
+            $group = TemplateMessage::createForTrigger($trigger);
 
             if ($group) {
                 $this->applyDatabaseDefaults($group);
@@ -75,25 +72,16 @@ class TemplateSeedingService implements TemplateSeedingServiceContract
         }
     }
 
-    /**
-     * Whether the system-baseline group already exists for the trigger. A disabled baseline still
-     * counts as existing, so re-seeding never revives one an admin turned off. The optional row lock
-     * closes the SELECT-then-INSERT window against concurrent deploys creating duplicate baselines.
-     */
+    /** A disabled default row still counts, so re-seeding never revives one an admin turned off. */
     protected function baselineExists(string $trigger, bool $lock = false): bool
     {
-        return CommunicationTemplateGroup::where('trigger', $trigger)
+        return TemplateMessage::where('trigger', $trigger)
             ->whereNull('team_id')
             ->when($lock, fn ($q) => $q->lockForUpdate())
             ->exists();
     }
 
-    /**
-     * If the trigger restricts the handler set via `validNotificationButtonHandlers()`, pre-select
-     * the first non-default handler on the freshly-seeded DB notification template. Without this,
-     * the seeded notification card would render with no actionable button until an admin opens
-     * the form and selects a handler manually.
-     */
+    /** A trigger that restricts its button handlers gets the first non-default one pre-selected. */
     protected function applyDefaultButtonHandler(CommunicationTemplateGroup $group, string $trigger): bool
     {
         if (!method_exists($trigger, 'validNotificationButtonHandlers')) {

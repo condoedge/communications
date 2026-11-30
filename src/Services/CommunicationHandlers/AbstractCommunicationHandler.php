@@ -116,7 +116,8 @@ abstract class AbstractCommunicationHandler
         // values() first so positions are 0..n-1, matching the rows CommunicationSending wrote.
         $communicables = collect($communicables)->values();
 
-        $this->suppression()->prime($this->suppressionContext(), $communicables->all());
+        $this->suppressionContext = $this->newSuppressionContext($params);
+        $this->suppression()->prime($this->suppressionContext, $communicables->all());
 
         // filter() preserves keys, so the surviving entries keep their original position.
         $communicables = $communicables->filter(function ($c, $position) use ($communicableInterface) {
@@ -170,9 +171,16 @@ abstract class AbstractCommunicationHandler
 
     protected function suppressionContext(): SuppressionContext
     {
-        return $this->suppressionContext ??= new SuppressionContext(
+        return $this->suppressionContext ??= $this->newSuppressionContext();
+    }
+
+    /** The event in $params, when there is one, may decide the category of this send. */
+    protected function newSuppressionContext($params = []): SuppressionContext
+    {
+        return new SuppressionContext(
             $this->communicableInterface(),
             $this->communication->group?->trigger,
+            $params['trigger_instance'] ?? null,
         );
     }
 

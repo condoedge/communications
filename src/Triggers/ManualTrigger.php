@@ -6,7 +6,7 @@ use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\DatabaseCommunicableEvent;
 use Condoedge\Communications\Models\CommunicationCategory;
 
-class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent
+class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, ComposedMessageTrigger
 {
     protected $communicationsIds;
     protected $communicablesIds;
@@ -19,7 +19,7 @@ class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent
         $this->communicableModel = $communicableModel;
     }
 
-    public function getSpecificCommunicationsIds()
+    public function getSpecificCommunicationsIds(): array
     {
         return $this->communicationsIds;
     }

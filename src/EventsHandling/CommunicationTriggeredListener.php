@@ -4,7 +4,7 @@ namespace Condoedge\Communications\EventsHandling;
 
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\TeamScopedCommunicableEvent;
-use Condoedge\Communications\Models\CommunicationTemplateGroup;
+use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Recipients\RecipientKey;
 use Condoedge\Communications\Services\Dispatch\CommunicationDispatchServiceContract;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -66,8 +66,7 @@ class CommunicationTriggeredListener implements ShouldQueue
      *
      * Real triggers declare their teams via TeamScopedCommunicableEvent::getCommunicationTeams();
      * the dispatch service owns what those teams mean (baseline, single team, or per-team
-     * broadcast). Manual sends (ManualTrigger::getSpecificCommunicationsIds) keep their "notify
-     * these specific groups" path.
+     * broadcast). A composed trigger sends the composed messages it names instead.
      */
     public function handle(CommunicableEvent $event)
     {
@@ -80,8 +79,7 @@ class CommunicationTriggeredListener implements ShouldQueue
         try {
             Log::info('Handling communication triggered event', ['event' => get_class($event)]);
 
-            // Manual / direct-usage sends pick explicit group ids and bypass team resolution entirely.
-            if (method_exists($event, 'getSpecificCommunicationsIds')) {
+            if (ComposedMessage::isSentBy($event)) {
                 $this->handleManual($event);
 
                 return;
@@ -155,7 +153,7 @@ class CommunicationTriggeredListener implements ShouldQueue
      */
     protected function handleManual(CommunicableEvent $event): void
     {
-        $groups = CommunicationTemplateGroup::forTrigger($event::class)->hasValid()
+        $groups = ComposedMessage::forTrigger($event::class)->hasValid()
             ->whereIn('id', $event->getSpecificCommunicationsIds())
             ->get();
 

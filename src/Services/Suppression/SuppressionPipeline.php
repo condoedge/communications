@@ -2,9 +2,12 @@
 
 namespace Condoedge\Communications\Services\Suppression;
 
+use Condoedge\Communications\Recipients\EmailGroup;
+use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
 use Condoedge\Communications\Services\Suppression\Rules\EmailSuppressionListRule;
 use Condoedge\Communications\Services\Suppression\Rules\RecipientPreferenceRule;
 use Condoedge\Communications\Services\Suppression\Rules\SuppressionRule;
+use Illuminate\Support\Collection;
 
 /** Runs the configured rules in order; the first one that objects decides. One instance per send. */
 class SuppressionPipeline
@@ -34,6 +37,23 @@ class SuppressionPipeline
         }
 
         return null;
+    }
+
+    /** Those of $communicables a send would reach, as the handler decides: by email, at least one address no rule stops. Keys are kept. */
+    public function reachable(SuppressionContext $context, Collection $communicables): Collection
+    {
+        $this->prime($context, $communicables->all());
+
+        return $communicables->filter(fn ($communicable) => collect($this->addressesOf($context, $communicable))
+            ->contains(fn (?string $address) => !$this->reasonFor($context, $communicable, $address)));
+    }
+
+    /** @return array<int, string|null> */
+    protected function addressesOf(SuppressionContext $context, $communicable): array
+    {
+        return $context->channel === EmailCommunicable::class
+            ? (secureCallCb(fn () => EmailGroup::addressesToReach($communicable)) ?? [])
+            : [null];
     }
 
     /** @return SuppressionRule[] */

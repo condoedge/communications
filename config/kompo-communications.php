@@ -71,6 +71,12 @@ return [
         ],
     ],
 
+    // Scheduling\SendMode classes keyed by the value a communication stores for them, in the order a form offers them.
+    'send_modes' => [],
+
+    // Audiences\Audience classes keyed by the value a send stores for them, in the order a form offers them.
+    'audiences' => [],
+
     'reminders' => [
         // ScheduledReminder classes that communications:send-reminders runs.
         'scheduled' => [],

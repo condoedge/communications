@@ -12,51 +12,48 @@ use Condoedge\Communications\Tests\TestCase;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * A send marked `unrecorded` is delivered and writes nothing to the send log.
+ * A send marked `test` is delivered and logged as a test, which readers leave out unless they ask.
  */
-class UnrecordedSendTest extends TestCase
+class TestSendTest extends TestCase
 {
     protected function template(): CommunicationTemplate
     {
         $template = new CommunicationTemplate;
         $template->type = CommunicationType::EMAIL;
-        $template->subject = json_encode(['en' => 'Unrecorded probe']);
-        $template->content = json_encode(['en' => '<p>Unrecorded probe</p>']);
+        $template->subject = json_encode(['en' => 'Test probe']);
+        $template->content = json_encode(['en' => '<p>Test probe</p>']);
         $template->save();
 
         return $template;
     }
 
-    public function test_an_unrecorded_send_is_mailed_and_writes_no_row(): void
+    public function test_a_test_send_is_mailed_and_logged_as_a_test(): void
     {
         Mail::fake();
 
         $sendings = CommunicationSending::count();
         $rows = CommunicationSendingRecipient::count();
 
-        $result = $this->template()->notify(
-            collect([new UnrecordedProbeRecipient('tester@example.test')]),
-            ['unrecorded' => true],
-        );
+        $sending = $this->template()->notify(collect([new TestProbeRecipient('tester@example.test')]), ['test' => true]);
 
-        $this->assertNull($result);
         Mail::assertSent(DefaultLayoutEmailCommunicable::class, fn ($mailable) => $mailable->hasTo('tester@example.test'));
         $this->assertSame($sendings, CommunicationSending::count());
         $this->assertSame($rows, CommunicationSendingRecipient::count());
+        $this->assertSame(1, (int) CommunicationSending::withTestSends()->whereKey($sending->id)->sole()->is_test);
+        $this->assertSame([1], $sending->recipients()->pluck('is_test')->map(fn ($flag) => (int) $flag)->all());
     }
 
-    public function test_a_send_without_the_marker_is_recorded(): void
+    public function test_a_send_without_the_marker_is_not_a_test(): void
     {
         Mail::fake();
 
-        $sending = $this->template()->notify(collect([new UnrecordedProbeRecipient('someone@example.test')]));
+        $sending = $this->template()->notify(collect([new TestProbeRecipient('someone@example.test')]));
 
-        $this->assertNotNull($sending);
-        $this->assertSame(1, $sending->recipients()->count());
+        $this->assertSame(1, CommunicationSendingRecipient::where('communication_sending_id', $sending->id)->count());
     }
 }
 
-class UnrecordedProbeRecipient implements EmailCommunicable
+class TestProbeRecipient implements EmailCommunicable
 {
     public function __construct(private string $email)
     {
@@ -69,12 +66,12 @@ class UnrecordedProbeRecipient implements EmailCommunicable
 
     public function getContextKey()
     {
-        return 'unrecorded_probe';
+        return 'test_probe';
     }
 
     public function label()
     {
-        return 'Unrecorded probe';
+        return 'Test probe';
     }
 
     public function scopeValidForCommunication($query)

@@ -68,15 +68,9 @@ class CommunicationTemplate extends Model
     
     // ACTIONS
     /**
-     * Send this channel and record what actually happened per recipient.
-     *
-     * Bookkeeping is deliberately OUTSIDE the try: if the rows cannot be written then nothing has
-     * been delivered, so letting it propagate is safe and lets the queue retry. Once delivery has
-     * begun the opposite holds — the recipients already reached cannot be un-sent, so a handler
-     * failure is recorded and logged rather than rethrown into a duplicate-producing retry.
-     *
-     * A send given an `idempotency_key` has one sending per key: handled again, it reaches only
-     * the recipients whose row is still pending, and each row is written as its recipient is reached.
+     * Send this channel and record each recipient's outcome, under the `source` model and `test` flag the params give.
+     * A failure before delivery propagates so the queue retries; once delivery began it is recorded, never rethrown.
+     * A send given an `idempotency_key` has one sending per key, which a second run continues.
      */
     public function notify(array|Collection $communicables, $params = []): ?CommunicationSending
     {
@@ -98,14 +92,6 @@ class CommunicationTemplate extends Model
         }
 
         EmailGroup::preload($communicables);
-
-        // A send the caller marks as unrecorded, such as a test to oneself, is delivered and leaves
-        // no row for a log or a statistic to count.
-        if (!empty($params['unrecorded'])) {
-            $this->getHandler()->notify($communicables, $params);
-
-            return null;
-        }
 
         $idempotencyKey = $params['idempotency_key'] ?? null;
         $communicationSending = $idempotencyKey ? CommunicationSending::madeFor($this, $idempotencyKey) : null;

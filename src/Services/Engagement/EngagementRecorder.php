@@ -36,7 +36,7 @@ class EngagementRecorder
         ?string $providerEvent = null,
         ?string $providerMessageId = null,
     ): bool {
-        $row = CommunicationSendingRecipient::find($recipientRowId);
+        $row = CommunicationSendingRecipient::withTestSends()->find($recipientRowId);
 
         if (!$row || !isset(static::RANK[$status->value])) {
             return false;
