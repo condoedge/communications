@@ -19,6 +19,7 @@ use Condoedge\Communications\Services\Suppression\SuppressionContext;
 use Condoedge\Communications\Services\Suppression\UnsubscribeLinkGenerator;
 use Condoedge\Communications\Tests\TestCase;
 use Condoedge\Communications\Triggers\ManualTrigger;
+use Condoedge\Communications\Triggers\ComposedMessageTrigger;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
@@ -226,7 +227,7 @@ class CommunicationPreviewTest extends TestCase
     }
 }
 
-class NamedGroupPreviewEvent implements CommunicableEvent
+class NamedGroupPreviewEvent implements CommunicableEvent, ComposedMessageTrigger
 {
     public function __construct(private array $groupIds, private array $recipients, private array $params = [])
     {

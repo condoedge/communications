@@ -29,8 +29,7 @@ class CommunicationTemplateForm extends Modal
     public function created()
     {
         $this->directUsage = $this->prop('direct_usage');
-        // communicable_type is the previous release's prop: a model class, which ManualTrigger still takes.
-        $this->audienceKey = $this->prop('audience') ?? $this->prop('communicable_type');
+        $this->audienceKey = $this->prop('audience');
         $this->communicablesIds = $this->prop('communicables_ids');
 
         if ($this->directUsage) {

@@ -8,7 +8,6 @@ use Condoedge\Communications\Audiences\Audiences;
 use Condoedge\Communications\Audiences\ModelAudience;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\ComposedMessage;
-use Condoedge\Communications\Services\CommunicationHandlers\Contracts\Communicable;
 use Illuminate\Support\Collection;
 use Kompo\Auth\Facades\TeamModel;
 use Kompo\Modal;
@@ -122,51 +121,8 @@ class GenericManualTriggerForm extends Modal
     /** @return Collection<int|string, ModelAudience> only these read filters['ids'] as the people picked; another audience could send to everyone */
     protected function audiences(): Collection
     {
-        $offered = Audiences::offeredFor(new AudienceContext(subject: TeamModel::asSystemOperation()->findOrFail($this->teamId)))
+        return Audiences::offeredFor(new AudienceContext(subject: TeamModel::asSystemOperation()->findOrFail($this->teamId)))
             ->whereInstanceOf(ModelAudience::class);
-
-        return $offered->isNotEmpty() ? $offered : $this->previousReleaseAudiences();
-    }
-
-    /** Until a host registers its manual audiences: the models of communicable-types, else every Communicable in app/Models. */
-    protected function previousReleaseAudiences(): Collection
-    {
-        $labelKeys = config('kompo-communications.communicable-types')
-            ? collect(config('kompo-communications.communicable-types'))->flip()
-            : $this->communicablesFromAllProject();
-
-        return $labelKeys->mapWithKeys(fn ($labelKey, $class) => [$class => new ModelAudience($class, $class, $labelKey)]);
-    }
-
-    protected function communicablesFromAllProject(): Collection
-    {
-        $directory = app_path('Models');
-        self::loadDirectoryFiles($directory);
-
-        return collect(get_declared_classes())
-            ->filter(function ($class) use ($directory) {
-                $reflectionClass = new \ReflectionClass($class);
-
-                // Other Communicables already loaded, such as the package's own, are not models to pick from.
-                return !$reflectionClass->isAbstract() && in_array(Communicable::class, class_implements($class))
-                    && str_starts_with((string) $reflectionClass->getFileName(), realpath($directory));
-            })
-            ->unique(fn($class) => (new $class)->getTable())
-            ->mapWithKeys(fn($class) => [$class => 'communicable.' . (new $class)->getTable()]);
-    }
-
-    protected function loadDirectoryFiles($directory)
-    {
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory));
-        $phpFiles = new \RegexIterator($files, '/\.php$/');
-
-        foreach ($phpFiles as $file) {
-            try {
-                require_once $file->getRealPath();
-            } catch (\Throwable $e) {
-                continue;
-            }
-        }
     }
 
     public function rules()

@@ -5,11 +5,6 @@ return [
         \Condoedge\Communications\Triggers\ManualTrigger::class,
     ],
 
-    // Previous release: label key => model class, read by the manual send only while no audience is offered to it.
-    'communicable-types' => [
-
-    ],
-
     // The mailable class every email renders through unless the event passes its own `layout`.
     'email-layout' => \Condoedge\Communications\Services\CommunicationHandlers\Layout\DefaultLayoutEmailCommunicable::class,
 

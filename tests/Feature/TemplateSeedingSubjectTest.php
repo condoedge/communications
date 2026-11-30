@@ -4,6 +4,7 @@ namespace Condoedge\Communications\Tests\Feature;
 
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
+use Condoedge\Communications\Models\TemplateMessage;
 use Condoedge\Communications\Tests\Stubs\EmptySubjectTrigger;
 use Condoedge\Communications\Tests\Stubs\NamelessTrigger;
 use Condoedge\Communications\Tests\Stubs\SubjectOverridingTrigger;
@@ -45,7 +46,7 @@ class TemplateSeedingSubjectTest extends TestCase
     {
         $this->writeContentStubsFor(TitleOnlyTrigger::class);
 
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertSame(
             ['en' => 'name-en', 'fr' => 'name-fr'],
@@ -57,7 +58,7 @@ class TemplateSeedingSubjectTest extends TestCase
     {
         $this->writeContentStubsFor(SubjectOverridingTrigger::class);
 
-        $group = CommunicationTemplateGroup::createForTrigger(SubjectOverridingTrigger::class);
+        $group = TemplateMessage::createForTrigger(SubjectOverridingTrigger::class);
 
         $this->assertSame(
             ['en' => 'subject-en', 'fr' => 'subject-fr'],
@@ -69,7 +70,7 @@ class TemplateSeedingSubjectTest extends TestCase
     {
         $this->writeContentStubsFor(EmptySubjectTrigger::class);
 
-        $group = CommunicationTemplateGroup::createForTrigger(EmptySubjectTrigger::class);
+        $group = TemplateMessage::createForTrigger(EmptySubjectTrigger::class);
 
         $this->assertSame(
             ['en' => 'name-en', 'fr' => 'name-fr'],
@@ -85,7 +86,7 @@ class TemplateSeedingSubjectTest extends TestCase
         app()->setLocale('fr');
 
         $subject = $this->seededSubject(
-            CommunicationTemplateGroup::createForTrigger(SubjectOverridingTrigger::class)
+            TemplateMessage::createForTrigger(SubjectOverridingTrigger::class)
         );
 
         $this->assertSame(
@@ -107,7 +108,7 @@ class TemplateSeedingSubjectTest extends TestCase
     {
         $this->writeContentStubsFor(SubjectOverridingTrigger::class);
 
-        $group = CommunicationTemplateGroup::createForTrigger(SubjectOverridingTrigger::class);
+        $group = TemplateMessage::createForTrigger(SubjectOverridingTrigger::class);
 
         $this->assertSame('name-' . app()->getLocale(), $group->title);
         $this->assertStringStartsNotWith('subject-', $group->title);

@@ -2,6 +2,7 @@
 
 namespace Condoedge\Communications\Tests\Feature;
 
+use Condoedge\Communications\Audiences\ModelAudience;
 use Condoedge\Communications\EventsHandling\CommunicationTriggeredListener;
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\Models\CommunicationSending;
@@ -11,6 +12,7 @@ use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
 use Condoedge\Communications\Tests\Stubs\Deadline;
 use Condoedge\Communications\Tests\TestCase;
+use Condoedge\Communications\Triggers\ComposedMessageTrigger;
 use Condoedge\Communications\Triggers\ManualTrigger;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
@@ -100,16 +102,17 @@ class SpecificGroupsIdempotencyTest extends TestCase
         Mail::fake();
         $group = $this->groupFor(ManualTrigger::class);
         $recipient = ManualProbeRecipient::create(['email' => 'manual@example.test']);
+        config(['kompo-communications.audiences' => ['probes' => [ModelAudience::class, ManualProbeRecipient::class, 'probes']]]);
 
-        $this->handle(new ManualTrigger([$group->id], ManualProbeRecipient::class, [$recipient->id]));
-        $this->handle(new ManualTrigger([$group->id], ManualProbeRecipient::class, [$recipient->id]));
+        $this->handle(new ManualTrigger([$group->id], 'probes', [$recipient->id]));
+        $this->handle(new ManualTrigger([$group->id], 'probes', [$recipient->id]));
 
         $this->assertSame(2, CommunicationSending::count());
         Mail::assertSentCount(2);
     }
 }
 
-class KeyedGroupsEvent implements CommunicableEvent
+class KeyedGroupsEvent implements CommunicableEvent, ComposedMessageTrigger
 {
     public bool $throwOnParams = false;
 

@@ -4,6 +4,7 @@ namespace Condoedge\Communications\Tests\Feature;
 
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
+use Condoedge\Communications\Models\TemplateMessage;
 use Condoedge\Communications\Tests\Stubs\TitleOnlyTrigger;
 use Condoedge\Communications\Tests\TestCase;
 use Illuminate\Support\Facades\Config;
@@ -44,7 +45,7 @@ class TemplateSeedingContentLocaleTest extends TestCase
     {
         $this->writeIdenticalContentStubsFor(TitleOnlyTrigger::class);
 
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertSame(
             ['en' => 'body chip-en', 'fr' => 'body chip-fr'],
@@ -56,7 +57,7 @@ class TemplateSeedingContentLocaleTest extends TestCase
     {
         $this->writeIdenticalContentStubsFor(TitleOnlyTrigger::class);
 
-        CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertSame('en', app()->getLocale());
     }

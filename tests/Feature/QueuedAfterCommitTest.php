@@ -10,6 +10,7 @@ use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
 use Condoedge\Communications\Tests\TestCase;
+use Condoedge\Communications\Triggers\ComposedMessageTrigger;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -81,7 +82,7 @@ class QueuedAfterCommitTest extends TestCase
     }
 }
 
-class AfterCommitProbeEvent implements CommunicableEvent
+class AfterCommitProbeEvent implements CommunicableEvent, ComposedMessageTrigger
 {
     public function __construct(private array $groupIds)
     {

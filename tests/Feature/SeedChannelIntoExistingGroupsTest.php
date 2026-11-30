@@ -5,6 +5,7 @@ namespace Condoedge\Communications\Tests\Feature;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Models\NotificationTemplate;
+use Condoedge\Communications\Models\TemplateMessage;
 use Condoedge\Communications\Services\TemplateSeeding\TemplateSeedingServiceContract;
 use Condoedge\Communications\Tests\Stubs\ButtonHandlerTrigger;
 use Condoedge\Communications\Tests\Stubs\TitleOnlyTrigger;
@@ -54,7 +55,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::PUSH);
 
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertNotNull($this->templateOf($group, CommunicationType::EMAIL));
         $this->assertNotNull(
@@ -66,7 +67,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_the_channel_is_added_to_a_baseline_seeded_before_it_existed()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertNull($this->templateOf($group, CommunicationType::PUSH), 'precondition: the group was seeded without push');
 
@@ -86,7 +87,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_a_subject_stub_overrides_the_trigger_name_for_that_channel_only()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::PUSH, subject: true);
 
@@ -107,7 +108,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_a_team_copy_receives_the_channel_too()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        $baseline = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $baseline = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
         $teamCopy = $baseline->copyForTeam(
             DB::table('teams')->insertGetId(['team_name' => 'Seeding probe', 'created_at' => now(), 'updated_at' => now()]),
         );
@@ -124,7 +125,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::PUSH);
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $push = $this->templateOf($group, CommunicationType::PUSH);
         $push->delete();
@@ -138,7 +139,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_a_one_off_manual_group_is_skipped()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
         $group->direct_usage = true;
         $group->save();
 
@@ -150,7 +151,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_a_group_whose_trigger_has_no_stub_for_the_channel_is_not_reported_as_touched()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
 
         $this->assertSame([], $this->service()->seedChannelIntoExistingGroups(CommunicationType::PUSH)->all());
     }
@@ -158,7 +159,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_adding_the_database_channel_applies_the_same_defaults_as_a_fresh_seed()
     {
         $this->writeStubsFor(ButtonHandlerTrigger::class, CommunicationType::EMAIL);
-        $group = CommunicationTemplateGroup::createForTrigger(ButtonHandlerTrigger::class);
+        $group = TemplateMessage::createForTrigger(ButtonHandlerTrigger::class);
 
         $this->writeStubsFor(ButtonHandlerTrigger::class, CommunicationType::DATABASE);
 
@@ -179,7 +180,7 @@ class SeedChannelIntoExistingGroupsTest extends TestCase
     public function test_the_command_accepts_the_channel_by_name_or_by_value()
     {
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::EMAIL);
-        $group = CommunicationTemplateGroup::createForTrigger(TitleOnlyTrigger::class);
+        $group = TemplateMessage::createForTrigger(TitleOnlyTrigger::class);
         $this->writeStubsFor(TitleOnlyTrigger::class, CommunicationType::PUSH);
 
         $this->artisan('communications:seed-templates', ['--add-channel' => 'push'])

@@ -13,6 +13,7 @@ use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\EmailCommunicable;
 use Condoedge\Communications\Services\CommunicationHandlers\Layout\DefaultLayoutEmailCommunicable;
 use Condoedge\Communications\Tests\TestCase;
+use Condoedge\Communications\Triggers\ComposedMessageTrigger;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -210,7 +211,7 @@ class StoppingLayout extends DefaultLayoutEmailCommunicable
     }
 }
 
-class ContinuedProbeEvent implements CommunicableEvent
+class ContinuedProbeEvent implements CommunicableEvent, ComposedMessageTrigger
 {
     public function __construct(private array $groupIds, private ?string $key, private array $addresses)
     {

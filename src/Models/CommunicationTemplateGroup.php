@@ -2,7 +2,6 @@
 
 namespace Condoedge\Communications\Models;
 
-use Condoedge\Communications\Triggers\ManualTrigger;
 use Condoedge\Utils\Models\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -52,14 +51,6 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
     public function scopeForTrigger($query, $trigger)
     {
         return $query->where('trigger', $trigger);
-    }
-
-    /** A team's own reusable composed messages: the model has no team global scope, so this keeps one team out of another's. */
-    public function scopeManualForTeam($query, $teamId, $trigger = ManualTrigger::class)
-    {
-        return $query->forTrigger($trigger)
-            ->where('team_id', $teamId)
-            ->where(fn ($q) => $q->whereNull('direct_usage')->orWhere('direct_usage', false));
     }
 
     public function scopeHasValid($query)
@@ -133,21 +124,6 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
     {
         return self::voids()->whereDate('created_at', '<', now()->subDay())
             ->delete();
-    }
-
-    public static function createManualTemp(?int $teamId = null)
-    {
-        return ComposedMessage::createManualTemp($teamId);
-    }
-
-    public static function createForTrigger(string $trigger, ?int $teamId = null)
-    {
-        return TemplateMessage::createForTrigger($trigger, $teamId);
-    }
-
-    public function copyForTeam(int $teamId): self
-    {
-        return TemplateMessage::findOrFail($this->getKey())->copyForTeam($teamId);
     }
 
     /**

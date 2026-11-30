@@ -23,8 +23,15 @@ class ComposedMessage extends CommunicationTemplateGroup
 
     public static function isSentBy(string|object $trigger): bool
     {
-        // The method check covers hosts whose triggers do not implement the interface yet.
-        return is_a($trigger, ComposedMessageTrigger::class, true) || method_exists($trigger, 'getSpecificCommunicationsIds');
+        return is_a($trigger, ComposedMessageTrigger::class, true);
+    }
+
+    /** A team's own reusable composed messages: the model has no team global scope, so this keeps one team out of another's. */
+    public function scopeManualForTeam($query, $teamId, $trigger = ManualTrigger::class)
+    {
+        return $query->forTrigger($trigger)
+            ->where('team_id', $teamId)
+            ->where(fn ($q) => $q->whereNull('direct_usage')->orWhere('direct_usage', false));
     }
 
     /** A one-off message, hidden from the lists and sent once from where it was written. */
