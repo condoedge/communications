@@ -22,14 +22,15 @@ class CommunicationTemplateForm extends Modal
 
     protected $directUsage = false;
 
-    protected $communicableType;
+    protected $audienceKey;
     protected $communicablesIds;
 
     protected $context;
     public function created()
     {
         $this->directUsage = $this->prop('direct_usage');
-        $this->communicableType = $this->prop('communicable_type');
+        // communicable_type is the previous release's prop: a model class, which ManualTrigger still takes.
+        $this->audienceKey = $this->prop('audience') ?? $this->prop('communicable_type');
         $this->communicablesIds = $this->prop('communicables_ids');
 
         if ($this->directUsage) {
@@ -38,7 +39,7 @@ class CommunicationTemplateForm extends Modal
         }
 
         $this->context = [
-            'communicable_type' => $this->communicableType,
+            'audience' => $this->audienceKey,
             'communicables_ids' => $this->communicablesIds,
         ];
     }
@@ -52,7 +53,7 @@ class CommunicationTemplateForm extends Modal
         if ($this->directUsage) {
             event(new ManualTrigger(
                 [$this->model->id],
-                $this->communicableType,
+                $this->audienceKey,
                 explode(',', $this->communicablesIds)
             ));
         }

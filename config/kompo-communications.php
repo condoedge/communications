@@ -5,6 +5,7 @@ return [
         \Condoedge\Communications\Triggers\ManualTrigger::class,
     ],
 
+    // Previous release: label key => model class, read by the manual send only while no audience is offered to it.
     'communicable-types' => [
 
     ],
@@ -75,6 +76,7 @@ return [
     'send_modes' => [],
 
     // Audiences\Audience classes keyed by the value a send stores for them, in the order a form offers them.
+    // An entry may be [class, ...arguments], built with its key first: [ModelAudience::class, $model, $labelKey] for the manual send.
     'audiences' => [],
 
     'reminders' => [

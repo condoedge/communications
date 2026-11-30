@@ -5,6 +5,7 @@ namespace Condoedge\Communications\Tests\Unit\Audiences;
 use Condoedge\Communications\Audiences\Audience;
 use Condoedge\Communications\Audiences\AudienceContext;
 use Condoedge\Communications\Audiences\Audiences;
+use Condoedge\Communications\Audiences\ModelAudience;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Support\Collection;
@@ -24,6 +25,7 @@ class AudiencesTest extends TestCase
         $container->instance('config', new Repository(['kompo-communications' => ['audiences' => [
             7 => AudiencesTestOffered::class,
             2 => AudiencesTestNotOffered::class,
+            'manual.donors' => [ModelAudience::class, AudiencesTestDonor::class, 'manual.donors-label'],
         ]]]));
         Container::setInstance($container);
     }
@@ -55,7 +57,16 @@ class AudiencesTest extends TestCase
 
     public function test_all_keeps_the_registered_order_and_keys(): void
     {
-        $this->assertSame([7, 2], Audiences::all()->keys()->all());
+        $this->assertSame([7, 2, 'manual.donors'], Audiences::all()->keys()->all());
+    }
+
+    public function test_an_array_entry_is_built_with_its_key_then_its_arguments(): void
+    {
+        $audience = Audiences::for('manual.donors');
+
+        $this->assertInstanceOf(ModelAudience::class, $audience);
+        $this->assertSame('manual.donors', $audience->key());
+        $this->assertSame(AudiencesTestDonor::class, $audience->recipientModel());
     }
 
     public function test_only_the_audiences_offered_for_the_context_are_offered(): void
@@ -67,6 +78,10 @@ class AudiencesTest extends TestCase
     {
         $this->assertSame([2], Audiences::keysWhere(fn (Audience $audience) => $audience instanceof AudiencesTestNotOffered));
     }
+}
+
+class AudiencesTestDonor
+{
 }
 
 abstract class AudiencesTestAudience implements Audience

@@ -2,21 +2,34 @@
 
 namespace Condoedge\Communications\Triggers;
 
+use Condoedge\Communications\Audiences\Audience;
+use Condoedge\Communications\Audiences\AudienceContext;
+use Condoedge\Communications\Audiences\Audiences;
+use Condoedge\Communications\Audiences\ModelAudience;
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\DatabaseCommunicableEvent;
 use Condoedge\Communications\Models\CommunicationCategory;
 
 class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, ComposedMessageTrigger
 {
-    protected $communicationsIds;
+    /** What a send queued by the previous release carries in place of the audience and the people picked. */
     protected $communicablesIds;
     protected $communicableModel;
 
-    public function __construct($communicationsIds, $communicableModel, $communicablesIds)
+    /** @param array|string $picked the ids of the people picked, or 'all' for everyone the audience returns */
+    public function __construct(
+        protected $communicationsIds,
+        protected int|string $audienceKey,
+        protected array|string $picked = 'all',
+    ) {
+    }
+
+    public function __wakeup(): void
     {
-        $this->communicationsIds = $communicationsIds;
-        $this->communicablesIds = $communicablesIds;
-        $this->communicableModel = $communicableModel;
+        if (!isset($this->audienceKey)) {
+            $this->audienceKey = $this->communicableModel;
+            $this->picked = $this->communicablesIds;
+        }
     }
 
     public function getSpecificCommunicationsIds(): array
@@ -39,10 +52,11 @@ class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, Com
         return CommunicationCategory::MARKETING;
     }
 
+    /** Keyed by the model of the audience in $context['audience'], else generic. */
     public static function validVariablesIds($specificField = null, $context = []): ?array
     {
-        if (isset($context['communicable_type'])) {
-            return config('kompo-communications.manual-trigger.valid-variables.' . $context['communicable_type'], null);
+        if (isset($context['audience'])) {
+            return config('kompo-communications.manual-trigger.valid-variables.' . static::audience($context['audience'])->recipientModel(), null);
         }
 
         return config('kompo-communications.manual-trigger.valid-variables.generic', null);
@@ -50,11 +64,19 @@ class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, Com
 
     function getCommunicables(): array
     {
-        if ($this->communicablesIds == 'all') {
-            return $this->communicableModel::validForCommunication()->get()->all();
-        }
+        $ids = $this->picked === 'all' ? null : (array) $this->picked;
 
-        return $this->communicableModel::whereIn('id', $this->communicablesIds)->get()->all();
+        return static::audience($this->audienceKey)->recipients(new AudienceContext(filters: ['ids' => $ids]))->all();
+    }
+
+    /** A model class in place of a registered key is the argument of the previous release, wrapped as its audience. */
+    public static function audience(int|string $key): Audience
+    {
+        $registered = array_key_exists($key, config('kompo-communications.audiences', []));
+
+        return !$registered && is_string($key) && class_exists($key)
+            ? new ModelAudience($key, $key, $key)
+            : Audiences::for($key);
     }
 
     function getParams(): array

@@ -2,9 +2,15 @@
 
 namespace Condoedge\Communications\Triggers;
 
+use Condoedge\Communications\Audiences\Audience;
+use Condoedge\Communications\Audiences\AudienceContext;
+use Condoedge\Communications\Audiences\Audiences;
+use Condoedge\Communications\Audiences\ModelAudience;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\ComposedMessage;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\Communicable;
+use Illuminate\Support\Collection;
+use Kompo\Auth\Facades\TeamModel;
 use Kompo\Modal;
 
 class GenericManualTriggerForm extends Modal
@@ -35,7 +41,7 @@ class GenericManualTriggerForm extends Modal
             $communicablesIds = 'all';
         }
 
-        event(new ManualTrigger([$group->id], $this->communicableType(), $communicablesIds));
+        event(new ManualTrigger([$group->id], $this->audience()->key(), $communicablesIds));
     }
 
     public function body()
@@ -45,9 +51,9 @@ class GenericManualTriggerForm extends Modal
                 ->searchOptions(0, 'searchManualCommunications', 'retrieveCommunication')
                 ->default($this->communicationId),
 
-            _Select('communications.select-communicable-type')->name('communicable_model')
+            _Select('communications.select-communicable-type')->name('audience_key')
                 ->selfGet('selectCommunicables')->inPanel('communicables-select')
-                ->options($this->communicableTypes()),
+                ->options($this->audiences()->map->label()),
 
             _Panel()->id('communicables-select'),
 
@@ -64,13 +70,12 @@ class GenericManualTriggerForm extends Modal
     {
         return _MultiSelect('communications.select-communicables')->name(name: 'communicables_ids')
             ->searchOptions(3, 'searchCommunicables')
-            ->ajaxPayload(['communicable_model' => request('communicable_model')]);
+            ->ajaxPayload(['audience_key' => request('audience_key')]);
     }
 
     public function searchCommunicables($search)
     {
-        $communicableModel = $this->communicableType();
-        $communicables = $communicableModel::search($search)->get();
+        $communicables = $this->audience()->recipientModel()::search($search)->get();
 
         return ['all' => __('communications.everyone')] + $communicables->mapWithKeys(fn($c) => [
             $c->id => $c->label()
@@ -104,38 +109,50 @@ class GenericManualTriggerForm extends Modal
         return ComposedMessage::manualForTeam($this->teamId)->findOrFail($id);
     }
 
-    /** A raw class string from the request is not a recipient model; only the offered options are. */
-    protected function communicableType(): string
+    /** A raw value from the request is not an audience; only the offered ones are. */
+    protected function audience(): Audience
     {
-        $model = request('communicable_model');
+        $audience = $this->audiences()->get(request('audience_key'));
 
-        abort_unless($this->communicableTypes()->has($model), 403);
+        abort_unless($audience, 403);
 
-        return $model;
+        return $audience;
     }
 
-    protected function communicableTypes()
+    /** @return Collection<int|string, ModelAudience> only these read filters['ids'] as the people picked; another audience could send to everyone */
+    protected function audiences(): Collection
     {
-        if (!config('kompo-communications.communicable-types')) {
-            return $this->communicablesFromAllProject();
-        }
+        $offered = Audiences::offeredFor(new AudienceContext(subject: TeamModel::asSystemOperation()->findOrFail($this->teamId)))
+            ->whereInstanceOf(ModelAudience::class);
 
-        return collect(config('kompo-communications.communicable-types'))->mapWithKeys(fn($class, $label) => [$class => __($label)]);
+        return $offered->isNotEmpty() ? $offered : $this->previousReleaseAudiences();
     }
 
-    protected function communicablesFromAllProject()
+    /** Until a host registers its manual audiences: the models of communicable-types, else every Communicable in app/Models. */
+    protected function previousReleaseAudiences(): Collection
+    {
+        $labelKeys = config('kompo-communications.communicable-types')
+            ? collect(config('kompo-communications.communicable-types'))->flip()
+            : $this->communicablesFromAllProject();
+
+        return $labelKeys->mapWithKeys(fn ($labelKey, $class) => [$class => new ModelAudience($class, $class, $labelKey)]);
+    }
+
+    protected function communicablesFromAllProject(): Collection
     {
         $directory = app_path('Models');
         self::loadDirectoryFiles($directory);
 
         return collect(get_declared_classes())
-            ->filter(function ($class) {
+            ->filter(function ($class) use ($directory) {
                 $reflectionClass = new \ReflectionClass($class);
 
-                return !$reflectionClass->isAbstract() && in_array(Communicable::class, class_implements($class));
+                // Other Communicables already loaded, such as the package's own, are not models to pick from.
+                return !$reflectionClass->isAbstract() && in_array(Communicable::class, class_implements($class))
+                    && str_starts_with((string) $reflectionClass->getFileName(), realpath($directory));
             })
             ->unique(fn($class) => (new $class)->getTable())
-            ->mapWithKeys(fn($class) => [$class => __('communicable.' . (new $class)->getTable())]);
+            ->mapWithKeys(fn($class) => [$class => 'communicable.' . (new $class)->getTable()]);
     }
 
     protected function loadDirectoryFiles($directory)
@@ -156,7 +173,7 @@ class GenericManualTriggerForm extends Modal
     {
         return [
             'communication_id' => 'required',
-            'communicable_model' => 'required',
+            'audience_key' => 'required',
             'communicables_ids' => 'required',
         ];
     }
