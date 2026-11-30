@@ -7,6 +7,26 @@ The main idea is to have a way to send communications to users based on events t
 
 It provides a route */communication-templates* where you can edit/create the templates for the communications with variables and types of communications.
 
+## Concepts
+
+| Concept | What it is | Lives in |
+|---|---|---|
+| **Communicable** | One person reachable on a channel: it gives an email address, a phone number. | `EmailCommunicable`, `SMSCommunicable`… on host models; `Recipients\RecipientOverride` changes one person's address, language or channels for one send. |
+| **Audience** | A rule a person picks from a list, which returns the Communicables a send goes to. | `Audiences\Audience`, registered in `kompo-communications.audiences`; `Audiences\ModelAudience` for "everyone of one model, or the ones picked". |
+| **Trigger** | Why a message is sent: a `CommunicableEvent`. Its `getCommunicables()` is the only place a send learns its recipients. | Host events, listed in `kompo-communications.triggers`. |
+| **Template group** | What is said, per channel (email, SMS…), in every language. | `Models\CommunicationTemplateGroup`, in one of the two kinds below. |
+| **Send moment** | When, as a number of days before or after a date, at a time of day. | `Scheduling\SendMoment`. |
+| **Send category** | Transactional, notification or marketing: whether an unsubscribe silences the send. Undeclared means transactional. | `Models\CommunicationCategory`, declared per trigger class, or per send by a trigger that implements `DeclaresItsCategory`. |
+
+When code knows the recipients, the trigger computes them; when a person picks, the trigger asks the audience.
+
+The two kinds of template group:
+
+- **`TemplateMessage`**: one per trigger, the platform's baseline, which a team may copy and edit. It is found by the trigger and the team (`EffectiveTemplateResolver`) and seeded from the trigger's stubs.
+- **`ComposedMessage`**: written for one occasion; a team has many. Its trigger names it by id: a composed trigger implements `ComposedMessageTrigger`, as `ManualTrigger` does.
+
+A host that lets the writer of a composed message choose when it goes out registers its `Scheduling\SendMode` classes in `kompo-communications.send_modes`.
+
 ## Steps to Use It
 
 ### Installation
