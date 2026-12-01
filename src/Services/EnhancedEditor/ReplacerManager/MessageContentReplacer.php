@@ -225,6 +225,8 @@ class MessageContentReplacer
     protected function getHandlerArguments($handler, $type)
     {
         $context = $this->context;
+        // A handler may read the whole text it is replaced in, as written: a block placed elsewhere in it, for instance.
+        $text = $this->text;
 
         $reflection = new ReflectionFunction($handler);
         $parameters = $reflection->getParameters();
@@ -235,7 +237,7 @@ class MessageContentReplacer
 
             $arg = null;
 
-            if ($parameterName == 'type' || $parameterName == 'context') {
+            if ($parameterName == 'type' || $parameterName == 'context' || $parameterName == 'text') {
                 $arg = $$parameterName;
             } else if (array_key_exists($parameterName, $this->context)) {
                 $arg = $this->context[$parameterName];
