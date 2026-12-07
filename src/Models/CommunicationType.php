@@ -54,6 +54,18 @@ enum CommunicationType: int
         };
     }
 
+    /** The channel's icon, an iconsax name for _Sax(). */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::EMAIL => 'sms',
+            self::SMS => 'message',
+            self::DATABASE => 'notification',
+            self::TASK => 'task-square',
+            self::PUSH => 'mobile',
+        };
+    }
+
     /**
      * Summary of handler
      * @param mixed \Condoedge\Communications\Models\Monitoring\CommunicationTemplate $communication Communication
