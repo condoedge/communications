@@ -37,7 +37,7 @@ class DefaultLayoutEmailCommunicable extends Mailable
         $plainText = $this->toPlainText($content);
         $preheader = $this->params['preheader'] ?? Str::limit($plainText, 120);
 
-        $this->subject($this->communication->getParsedTitle($this->params) ?: $this->communication->subject);
+        $this->subject($this->toPlainTextLine($this->communication->getParsedTitle($this->params) ?: (string) $this->communication->subject));
 
         $this->applySenderOverrides();
         $this->applyUnsubscribeHeaders();
