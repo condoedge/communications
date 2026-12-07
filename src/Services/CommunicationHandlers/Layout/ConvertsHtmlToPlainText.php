@@ -3,8 +3,8 @@
 namespace Condoedge\Communications\Services\CommunicationHandlers\Layout;
 
 /**
- * Shared HTML-to-text conversion for the layouts that deliver a plain-text body
- * (the email text part and the SMS content).
+ * Shared HTML-to-text conversion for the layouts that deliver plain text
+ * (the email subject and text part, the SMS content, the push title and body).
  */
 trait ConvertsHtmlToPlainText
 {
@@ -21,5 +21,11 @@ trait ConvertsHtmlToPlainText
         $text = preg_replace("/\n{3,}/", "\n\n", $text);
 
         return trim($text);
+    }
+
+    /** A subject or a title: plain text on one line, since a replacer may return HTML (`<b>name</b>`). */
+    protected function toPlainTextLine(string $html): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $this->toPlainText($html)));
     }
 }

@@ -63,8 +63,6 @@ class DefaultLayoutPushCommunicable
 
     protected function shorten(?string $html, int $max): string
     {
-        $text = trim(preg_replace('/\s+/', ' ', $this->toPlainText((string) $html)));
-
-        return mb_strimwidth($text, 0, $max, '…');
+        return mb_strimwidth($this->toPlainTextLine((string) $html), 0, $max, '…');
     }
 }
