@@ -278,11 +278,13 @@ class CommunicationSending extends Model
 
     /**
      * What HasAddedModifiedByTrait and the timestamps would have written on save(), which a bulk
-     * insert skips: the acting user only when one is logged in, null otherwise (a queued send).
+     * insert skips: the acting user only when a user is logged in, null otherwise (a queued send, a payment phone).
      */
     protected function bulkAuditColumns(): array
     {
-        $userId = auth()->check() ? (auth()->id() ?? config('kompo-auth.default-added-by-modified-by')) : null;
+        $actor = auth()->user();
+        $userClass = static::userClass();
+        $userId = $actor instanceof $userClass ? ($actor->getKey() ?? config('kompo-auth.default-added-by-modified-by')) : null;
         $now = now();
 
         return ['added_by' => $userId, 'modified_by' => $userId, 'created_at' => $now, 'updated_at' => $now];
