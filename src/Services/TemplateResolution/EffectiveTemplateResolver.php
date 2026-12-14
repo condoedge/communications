@@ -69,7 +69,7 @@ class EffectiveTemplateResolver implements EffectiveTemplateResolverContract
         // Pure resolver memoizes nothing.
     }
 
-    /** The trigger's default row (no team), the lowest id when several exist, or NONE. */
+    /** The trigger's default row (no team), the lowest id when several exist: DISABLED when paused, NONE when missing. */
     protected function fromSystemBaseline(string $trigger, int $teamId): EffectiveTemplateResolution
     {
         $baseline = TemplateMessage::forTrigger($trigger)
@@ -79,6 +79,10 @@ class EffectiveTemplateResolver implements EffectiveTemplateResolverContract
 
         if (!$baseline) {
             return new EffectiveTemplateResolution($trigger, $teamId, EffectiveTemplateSource::NONE, null, null);
+        }
+
+        if ($baseline->disabled) {
+            return new EffectiveTemplateResolution($trigger, $teamId, EffectiveTemplateSource::DISABLED, null, null);
         }
 
         return new EffectiveTemplateResolution($trigger, $teamId, EffectiveTemplateSource::INHERITED, null, $baseline);

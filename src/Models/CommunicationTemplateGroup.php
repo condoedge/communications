@@ -68,7 +68,7 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
     {
         $communications = $this->communicationTemplates()
             ->when($type, fn($q) => $q->where('type', $type))
-            ->whereIn('type', $this->getValidCommTypesForTrigger($this->trigger))
+            ->whereIn('type', static::getValidCommTypesForTrigger($this->trigger))
             ->isValid()
             ->get();
 
@@ -111,12 +111,14 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
         }
     }
 
-    protected function getValidCommTypesForTrigger(string $trigger): array
+    /** @return int[] the channels $trigger is sent on: switched on, configured, and accepted by the trigger when it says. */
+    public static function getValidCommTypesForTrigger(string $trigger): array
     {
         return collect(CommunicationType::cases())
             ->reject(fn($t) => !$t->sendable())
             ->filter(fn($t) => !method_exists($trigger, 'acceptsChannel') || $trigger::acceptsChannel($t))
             ->map(fn($t) => $t->value)
+            ->values()
             ->all();
     }
 
