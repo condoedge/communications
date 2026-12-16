@@ -25,6 +25,27 @@ return [
             => 'communications.handler-default-single-button',
     ],
 
+    'notices' => [
+        // Variant keys a DATABASE template may pick, with their label keys: ['warning' => 'app.warning'].
+        // The package stores the key and never reads it; the host's notification model draws it. Empty offers no choice.
+        'variants' => [],
+
+        // Notices\AnnouncementTrigger: an admin's announcement to the users the audience returns.
+        'announcements' => [
+            // A Notices\Contracts\AnnouncementAudience, resolved from the container.
+            'audience' => null,
+
+            // The Kompo form that picks the target and dispatches Notices\SendAnnouncement.
+            'form' => null,
+
+            // Written on every row: ['is_modal' => true, 'is_system_message' => true] for an announcement to acknowledge.
+            'params' => [],
+
+            // Variable ids the editor offers; null offers every variable.
+            'variables' => null,
+        ],
+    ],
+
     /**
      * Consent withdrawal for non-transactional mail. The link is minted per recipient and injected
      * automatically; a host only needs to set `mailto` if it wants the RFC 2369 mailto: variant too.
@@ -65,6 +86,9 @@ return [
         'valid-routes' => [
             // 'dashboard'
         ],
+
+        // The CommunicationType cases a manual send may use; null for every channel.
+        'channels' => null,
     ],
 
     // Scheduling\SendMode classes keyed by the value a communication stores for them, in the order a form offers them.

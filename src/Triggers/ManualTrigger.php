@@ -4,11 +4,13 @@ namespace Condoedge\Communications\Triggers;
 
 use Condoedge\Communications\Audiences\AudienceContext;
 use Condoedge\Communications\Audiences\Audiences;
+use Condoedge\Communications\EventsHandling\Contracts\AcceptsChannels;
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\EventsHandling\Contracts\DatabaseCommunicableEvent;
 use Condoedge\Communications\Models\CommunicationCategory;
+use Condoedge\Communications\Models\CommunicationType;
 
-class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, ComposedMessageTrigger
+class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, ComposedMessageTrigger, AcceptsChannels
 {
     /** @param array|string $picked the ids of the people picked, or 'all' for everyone the audience returns */
     public function __construct(
@@ -36,6 +38,14 @@ class ManualTrigger implements CommunicableEvent, DatabaseCommunicableEvent, Com
     public static function communicationCategory(): CommunicationCategory
     {
         return CommunicationCategory::MARKETING;
+    }
+
+    /** The host's `manual-trigger.channels` (CommunicationType cases); every channel when it lists none. */
+    public static function acceptsChannel(CommunicationType $channel): bool
+    {
+        $channels = config('kompo-communications.manual-trigger.channels');
+
+        return $channels === null || in_array($channel, $channels, true);
     }
 
     /** Keyed by the model of the audience in $context['audience'], else generic. */

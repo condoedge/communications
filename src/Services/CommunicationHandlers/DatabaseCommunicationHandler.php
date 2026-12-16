@@ -3,11 +3,15 @@
 namespace Condoedge\Communications\Services\CommunicationHandlers;
 
 use Condoedge\Communications\EventsHandling\Contracts\DatabaseCommunicableEvent;
+use Condoedge\Communications\Facades\ContentReplacer;
 use Condoedge\Communications\Models\CommunicationSendingRecipientStatus;
+use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Communications\Models\NotificationTemplate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Condoedge\Communications\Services\CommunicationHandlers\AbstractCommunicationHandler;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\DatabaseCommunicable;
+use Condoedge\Communications\Services\Preview\CommunicationPreview;
 use Kompo\Auth\Models\Monitoring\DefaultNotificationButtonHandler;
 
 class DatabaseCommunicationHandler extends AbstractCommunicationHandler
@@ -62,6 +66,18 @@ class DatabaseCommunicationHandler extends AbstractCommunicationHandler
         }
     }
 
+    /** The notice's text as this recipient would read it, in their language; the host draws the card around it. */
+    public function preview($communicable, array $params): ?CommunicationPreview
+    {
+        return self::withRecipientLocale($communicable, function () use ($communicable, $params) {
+            ContentReplacer::injectContext($this->paramsFor($communicable, $params));
+
+            $html = (string) ContentReplacer::setText($this->communication->content)->replace(CommunicationType::DATABASE);
+
+            return new CommunicationPreview(null, $html, trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5)));
+        });
+    }
+
     // SAVING
     public function formInputs($trigger = null, $context = [])
     {
@@ -98,11 +114,21 @@ class DatabaseCommunicationHandler extends AbstractCommunicationHandler
             )->class('mt-6 mb-4'),
 
             _Checkbox('communications.has-reminder-button')->name('has_reminder_button', false)->default($notificationTemplate?->has_reminder_button),
+
+            $this->variantInput($notificationTemplate),
+            _Toggle('communications.user-can-close')->name('is_dismissible', false)->default($notificationTemplate?->is_dismissible ?? 1),
         ];
     }
 
     public function save($groupId = null, $attributes = [])
     {
+        $variant = ($attributes['variant'] ?? null) ?: null;
+
+        // Before anything is written, so a refused variant leaves the template as it was.
+        if ($variant !== null && (!is_string($variant) || !array_key_exists($variant, static::variants()))) {
+            throw ValidationException::withMessages(['variant' => __('communications.unknown-notice-variant')]);
+        }
+
         parent::save($groupId, $attributes);
 
         $handlerClass = $attributes['custom_button_handler'] ?? null;
@@ -127,9 +153,30 @@ class DatabaseCommunicationHandler extends AbstractCommunicationHandler
 
         $notificationTemplate->has_reminder_button = $attributes['has_reminder_button'] ?? null;
         $notificationTemplate->custom_button_handler = $handlerClass ?: null;
+        $notificationTemplate->variant = $variant;
+        // Absent from a form that does not offer it: such a notice can be closed, as before the column existed.
+        $notificationTemplate->is_dismissible = filter_var($attributes['is_dismissible'] ?? 1, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
 
         $notificationTemplate->communication_id = $this->communication->id;
         $notificationTemplate->save();
+    }
+
+    /** @return array<string, string> the host's variant keys and their label keys; empty offers no choice */
+    public static function variants(): array
+    {
+        return config('kompo-communications.notices.variants', []) ?: [];
+    }
+
+    protected function variantInput(?NotificationTemplate $notificationTemplate)
+    {
+        if (!static::variants()) {
+            return null;
+        }
+
+        return _ButtonGroup('communications.notice-variant')->name('variant', false)
+            ->options(collect(static::variants())->map(fn ($label) => __($label))->all())
+            ->optionClass('p-2 text-center cursor-pointer')
+            ->default($notificationTemplate?->variant);
     }
 
     /**
@@ -140,7 +187,7 @@ class DatabaseCommunicationHandler extends AbstractCommunicationHandler
      * 
      * By default we don't show this option unless the trigger explicitly allows it, to avoid confusion with handlers that may not be designed for this trigger.
      */
-    protected function getValidHandlerOptions($trigger, array $context = []): array
+    public function getValidHandlerOptions($trigger, array $context = []): array
     {
         $allHandlers = config('kompo-communications.notification_button_handlers', []);
 

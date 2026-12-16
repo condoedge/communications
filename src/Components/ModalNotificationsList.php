@@ -10,7 +10,8 @@ use Kompo\Auth\Monitoring\NotificationsList as PackageList;
  *
  * A row also flagged `is_system_message` has to be acknowledged: its card offers no dismiss, only
  * ModalNotificationAcknowledgeForm (tick the box, then Close), and `seen_at` is its read record. Rendering is delegated to the
- * notification model when it defines `notificationModalCard()`, as BannersList does.
+ * notification model when it defines `notificationModalCard()`, as BannersList does. Any other row
+ * offers a close link unless its template said it cannot be closed (`is_dismissible`).
  */
 class ModalNotificationsList extends PackageList
 {
@@ -59,7 +60,7 @@ class ModalNotificationsList extends PackageList
             _Rows($content),
             $notification->is_system_message
                 ? static::acknowledgeForm($notification, $isLast)
-                : $this->dismissLink($notification, $isLast),
+                : (($notification->is_dismissible ?? true) ? $this->dismissLink($notification, $isLast) : null),
         )->class('bg-white border border-slate-200 rounded-2xl p-5 pr-10 mb-3 relative');
     }
 

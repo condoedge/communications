@@ -8,9 +8,7 @@ use Condoedge\Communications\Services\CommunicationHandlers\AbstractCommunicatio
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 
-// Just using kompo/auth for this, we should see how to decouple this
-// Using facade utils to abstract and put those one in the config
-use Kompo\Auth\Models\Monitoring\Notification;
+use Kompo\Auth\Facades\NotificationModel;
 use Kompo\Auth\Models\Monitoring\NotificationTypeEnum;
 
 class NotificationTemplate extends Model
@@ -29,13 +27,23 @@ class NotificationTemplate extends Model
     ];
 
     /**
-     * Cols: custom_button_text, custom_button_href, has_reminder_button, custom_button_handler
+     * Cols: custom_button_text, custom_button_href, has_reminder_button, custom_button_handler, variant, is_dismissible
      * Custom button handler is for custom actions like opening a modal, it should be a string linked to an static handler method.
+     * Variant is a key of `kompo-communications.notices.variants`, drawn by the host's card.
      */
 
     public function scopeForCommunication($query, $communicationId)
     {
         return $query->where('communication_id', $communicationId);
+    }
+
+    /** Every template a group has had, removed channels included: the rows they wrote stay the group's. */
+    public function scopeForCommunicationGroup($query, $groupId)
+    {
+        return $query->withTrashed()->whereIn(
+            'communication_id',
+            CommunicationTemplate::withTrashed()->where('template_group_id', $groupId)->select('id'),
+        );
     }
 
     /**
@@ -104,6 +112,9 @@ class NotificationTemplate extends Model
                         'custom_button_href' => ContentReplacer::setText($this->custom_button_href)->replace(CommunicationType::DATABASE),
                         'has_reminder_button' => $this->has_reminder_button,
                         'custom_button_handler' => $this->custom_button_handler,
+                        'variant' => $this->variant,
+                        // Null on a template saved before the column existed: such a notice could always be closed.
+                        'is_dismissible' => $this->is_dismissible ?? 1,
 
                         'is_banner_type' => $recipientParams['is_banner_type'] ?? false,
                         'is_modal' => $recipientParams['is_modal'] ?? false,
@@ -117,9 +128,10 @@ class NotificationTemplate extends Model
         }
 
         // Chunked: MySQL caps a prepared statement at 65,535 placeholders, which a broadcast to a
-        // few thousand recipients (x 16 columns) overruns in a single insert.
+        // few thousand recipients (x 18 columns) overruns in a single insert.
+        // Through the host's bound model: a host may keep its notices in a table of its own.
         foreach (array_chunk($notifications, 1000) as $chunk) {
-            Notification::insert($chunk);
+            NotificationModel::insert($chunk);
         }
 
         return array_keys($delivered);

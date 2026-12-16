@@ -10,7 +10,8 @@ use Kompo\Auth\Monitoring\NotificationsList as PackageList;
  * page instead of as cards in a column.
  *
  * Rendering is delegated to the notification model when it defines `notificationBannerCard()`,
- * so each project styles its own banners; defaultBannerCard() is the package fallback.
+ * so each project styles its own banners; defaultBannerCard() is the package fallback, which offers
+ * no close link on a row whose template said it cannot be closed (`is_dismissible`).
  */
 class BannersList extends PackageList
 {
@@ -64,7 +65,8 @@ class BannersList extends PackageList
                     : _Html($notification->team->team_name)->class('text-xs text-slate-500 mb-1'),
                 _Rows($content),
             )->class('flex-1 min-w-0'),
-            $this->dismissLink($notification),
+            // Null on a row written before the column existed: such a notice could always be closed.
+            ($notification->is_dismissible ?? true) ? $this->dismissLink($notification) : null,
         )->class('items-stretch gap-4 bg-white border border-amber-300 rounded-2xl p-5 pr-10 mb-3 shadow-sm relative');
     }
 
