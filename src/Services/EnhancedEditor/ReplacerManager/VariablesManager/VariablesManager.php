@@ -102,6 +102,22 @@ class VariablesManager
         return $this->getFlatRawVariables()->firstWhere('0', $id);
     }
 
+    /**
+     * The ids of every variable whose 5th-element options array sets $option to true.
+     * Lets a variable declare a fact about itself (such as being safe in an SMS or a subject line)
+     * next to its definition, instead of a hand-kept list elsewhere.
+     *
+     * @return string[]
+     */
+    public function idsWithOption(string $option): array
+    {
+        return $this->getFlatRawVariables()
+            ->filter(fn ($var) => ($var[4][$option] ?? false) === true)
+            ->map(fn ($var) => $var[0])
+            ->values()
+            ->all();
+    }
+
     public function getRawVariables($group = 'default')
     {
         return $this->rawVariables[$group];

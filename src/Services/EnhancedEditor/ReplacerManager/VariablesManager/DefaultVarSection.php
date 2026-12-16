@@ -65,12 +65,16 @@ class DefaultVarSection
      */
     public static function validateVariable(array $variable)
     {
-        if(count($variable) != 4){
-            throw new \Exception('The section must have 4 parameters: id, link, classes, automaticHandling');
+        if(count($variable) < 4 || count($variable) > 5){
+            throw new \Exception('The section must have 4 parameters (id, link, classes, automaticHandling) and an optional 5th options array');
         }
 
         if(!is_string($variable[0]) || !is_string($variable[1]) || !is_string($variable[2]) || !is_bool($variable[3])){
             throw new \Exception('The section parameters must be: string, string, string, bool');
+        }
+
+        if(count($variable) === 5 && !is_array($variable[4])){
+            throw new \Exception('The variable options (5th parameter) must be an array');
         }
     }
 }
