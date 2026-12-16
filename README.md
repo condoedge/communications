@@ -106,6 +106,10 @@ class RandomTriggerer implements CommunicableEvent
 }
 ```
 
+A trigger whose message goes out on some channels only implements `AcceptsChannels` (`static acceptsChannel(CommunicationType $channel): bool`): the editor offers, and the dispatch sends, only those channels. A trigger without the interface accepts every channel; a look-alike `acceptsChannel()` method outside it is not read.
+
+When a fired trigger reaches nobody (no message for it, a paused one, or one with no sendable channel, drafts only for instance), the dispatch still writes a `communication_sendings` row with no template and no channel, status SKIPPED, and one SKIPPED recipient row per recipient whose `error_message` says why: `no-template`, `paused` or `no-sendable-channel`. Having no channel, such a row does not count as sent for `IsSendingSource::notSentFor()`, so the source is sent once the message is turned back on.
+
 Next, set the communication triggers in the kompo-communications config file:
 
 ```php
@@ -147,12 +151,14 @@ The content will replace the variables in the text with the provided values. You
 
 ```php
 // AppServiceProvider.php
-ContentReplacer::setHandlers([
+ContentReplacer::addHandlers([
     'team_name' => function ($team) {
         return $team->name;
     }
 ]);
 ```
+
+`addHandlers()` registers beside the handlers already set, a later one replacing an earlier one with the same variable id; `setHandlers()` replaces them all. Each handler parameter is filled by its name: `$type` (the channel), `$context` (the whole context) and `$text` (the text being replaced) are reserved, any other name reads the context key of that name, which includes what `ContextEnhancer` adds (the recipient under its `getContextKey()`). A parameter that matches no key gets null; outside production it is logged once per variable and parameter.
 
 ### Enhancing Context for Events
 

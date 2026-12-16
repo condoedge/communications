@@ -16,4 +16,17 @@ enum EffectiveTemplateSource: string
     case INHERITED = 'inherited';
     case DISABLED = 'disabled';
     case NONE = 'none';
+
+    public const SKIP_NO_TEMPLATE = 'no-template';
+    public const SKIP_PAUSED = 'paused';
+
+    /** Why a send resolved here goes to nobody, as its skipped recipient rows record it; null when it sends. */
+    public function skipReason(): ?string
+    {
+        return match ($this) {
+            self::NONE => self::SKIP_NO_TEMPLATE,
+            self::DISABLED => self::SKIP_PAUSED,
+            self::OWN, self::INHERITED => null,
+        };
+    }
 }

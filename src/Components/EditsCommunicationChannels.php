@@ -188,7 +188,7 @@ trait EditsCommunicationChannels
     {
         return collect(CommunicationType::cases())
             ->filter(fn($t) => static::offeredInEditor($t))
-            ->filter(fn($t) => !$trigger || !method_exists($trigger, 'acceptsChannel') || $trigger::acceptsChannel($t))
+            ->filter(fn($t) => $t->acceptedBy($trigger))
             ->values();
     }
 

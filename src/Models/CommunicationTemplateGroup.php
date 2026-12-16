@@ -11,6 +11,9 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
 {
     use \Kompo\Auth\Models\Teams\BelongsToTeamTrait;
 
+    /** The skip reason of a send whose group has no channel it can go out on (drafts only, channels off). */
+    public const SKIP_NO_SENDABLE_CHANNEL = 'no-sendable-channel';
+
     /** Both kinds of messages share the permission of the base. */
     public function getPermissionKey(): string
     {
@@ -64,13 +67,9 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
     }
     
     // ACTIONS
-    public function notify(array|Collection $communicables, $type = null, $params = []) 
+    public function notify(array|Collection $communicables, $type = null, $params = [])
     {
-        $communications = $this->communicationTemplates()
-            ->when($type, fn($q) => $q->where('type', $type))
-            ->whereIn('type', static::getValidCommTypesForTrigger($this->trigger))
-            ->isValid()
-            ->get();
+        $communications = $this->sendableTemplates($type);
 
         if ($communications->isEmpty()) {
             Log::warning('Communication group has no sendable channel', [
@@ -111,12 +110,22 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
         }
     }
 
+    /** The templates that would go out: not drafts, on a channel the trigger is sent on. */
+    public function sendableTemplates($type = null): Collection
+    {
+        return $this->communicationTemplates()
+            ->when($type, fn($q) => $q->where('type', $type))
+            ->whereIn('type', static::getValidCommTypesForTrigger($this->trigger))
+            ->isValid()
+            ->get();
+    }
+
     /** @return int[] the channels $trigger is sent on: switched on, configured, and accepted by the trigger when it says. */
     public static function getValidCommTypesForTrigger(string $trigger): array
     {
         return collect(CommunicationType::cases())
             ->reject(fn($t) => !$t->sendable())
-            ->filter(fn($t) => !method_exists($trigger, 'acceptsChannel') || $trigger::acceptsChannel($t))
+            ->filter(fn($t) => $t->acceptedBy($trigger))
             ->map(fn($t) => $t->value)
             ->values()
             ->all();

@@ -2,6 +2,7 @@
 
 namespace Condoedge\Communications\Models;
 
+use Condoedge\Communications\EventsHandling\Contracts\AcceptsChannels;
 use Condoedge\Communications\Services\CommunicationHandlers\AbstractCommunicationHandler;
 use Condoedge\Communications\Services\CommunicationHandlers\SmsCommunicationHandler;
 use Condoedge\Communications\Services\CommunicationHandlers\EmailCommunicationHandler;
@@ -107,6 +108,12 @@ enum CommunicationType: int
     public function sendable(): bool
     {
         return $this->enabled() && $this->handler(null)->isConfigured();
+    }
+
+    /** Whether $trigger may be written and sent on this channel: every channel, unless it implements AcceptsChannels. */
+    public function acceptedBy(?string $trigger): bool
+    {
+        return !$trigger || !is_a($trigger, AcceptsChannels::class, true) || $trigger::acceptsChannel($this);
     }
 
     /** From what an operator types: the case value ("5") or its name in any case ("push"). */

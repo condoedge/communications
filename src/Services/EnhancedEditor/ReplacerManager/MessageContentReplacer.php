@@ -83,6 +83,18 @@ class MessageContentReplacer
         return $this;
 	}
 
+    /**
+     * Register handlers beside those already set, a later one replacing an earlier one of the same variable id.
+     * @param array<string, callable> $handlers
+     * @return static
+     */
+    public function addHandlers(array $handlers)
+    {
+        $this->handlers = array_replace($this->handlers, $handlers);
+
+        return $this;
+    }
+
     /** The handlers actually registered, keyed by variable id. */
     public function getHandlers(): array
     {
@@ -241,8 +253,8 @@ class MessageContentReplacer
                 $arg = $$parameterName;
             } else if (array_key_exists($parameterName, $this->context)) {
                 $arg = $this->context[$parameterName];
-            }            
-            
+            }
+
             $args[] = $arg;
         }
 

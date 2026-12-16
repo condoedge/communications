@@ -61,8 +61,7 @@ enum CommunicationCategory: string
     }
 
     /**
-     * Probed with method_exists rather than an interface, matching how
-     * CommunicationTemplateGroup::getValidCommTypesForTrigger() already probes `acceptsChannel`.
+     * Probed with method_exists rather than an interface.
      *
      * @param string|null $trigger trigger FQCN as stored on the template group
      */

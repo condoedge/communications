@@ -20,12 +20,13 @@ trait IsSendingSource
 
     /**
      * Those $trigger has not gone out about yet: nothing sent or in progress, and a channel that failed without being
-     * skipped since. A skip closes only its own channel, so a skipped SMS never blocks retrying a failed email.
+     * skipped since. A skip closes only its own channel, so a skipped SMS never blocks retrying a failed email; a skip
+     * with no channel (the trigger had nothing to send, CommunicationSending::createSkipped()) closes nothing.
      */
     public function scopeNotSentFor(Builder $query, string $trigger): Builder
     {
         $skippedChannels = CommunicationSending::query()->select('channel')->where('trigger', $trigger)
-            ->where('status', CommunicationSendingStatus::SKIPPED->value)
+            ->where('status', CommunicationSendingStatus::SKIPPED->value)->whereNotNull('channel')
             ->where('source_type', $query->getModel()->getMorphClass())
             ->whereColumn('source_id', $query->getModel()->getQualifiedKeyName());
 
@@ -33,7 +34,8 @@ trait IsSendingSource
             ->whereDoesntHave('communicationSendings', fn ($sendings) => $sendings->where('trigger', $trigger)
                 ->where(fn ($status) => $status->whereNull('status')->orWhereNotIn('status', [CommunicationSendingStatus::FAILED->value, CommunicationSendingStatus::SKIPPED->value])))
             ->where(fn ($open) => $open
-                ->whereDoesntHave('communicationSendings', fn ($sendings) => $sendings->where('trigger', $trigger)->where('status', CommunicationSendingStatus::SKIPPED->value))
+                ->whereDoesntHave('communicationSendings', fn ($sendings) => $sendings->where('trigger', $trigger)
+                    ->where('status', CommunicationSendingStatus::SKIPPED->value)->whereNotNull('channel'))
                 ->orWhereHas('communicationSendings', fn ($failed) => $failed->where('trigger', $trigger)
                     ->where('status', CommunicationSendingStatus::FAILED->value)->whereNotIn('channel', $skippedChannels)));
     }

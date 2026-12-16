@@ -4,9 +4,13 @@ namespace Condoedge\Communications\Services\Dispatch;
 
 use Condoedge\Communications\EventsHandling\Contracts\CommunicableEvent;
 use Condoedge\Communications\Facades\ContextEnhancer;
+use Condoedge\Communications\Models\CommunicationSending;
+use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Recipients\RecipientKey;
 use Condoedge\Communications\Services\CommunicationHandlers\Contracts\HasCommunicationTeam;
+use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolution;
 use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateResolverContract;
+use Condoedge\Communications\Services\TemplateResolution\EffectiveTemplateSource;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -79,21 +83,27 @@ class CommunicationDispatchService implements CommunicationDispatchServiceContra
         // resolve() with a non-existent team id (0) walks an empty hierarchy and falls straight
         // through to the team_id IS NULL baseline.
         $resolution = $this->resolver->resolve($trigger, $teamId ?? 0);
+        $eventParams = $event->getParams();
 
-        if (!$resolution->isSendable() || !$resolution->group) {
-            // Logged rather than silent: a suppressed send is otherwise indistinguishable from a
-            // lost one, which is the hardest thing to diagnose in this pipeline.
+        if ($reason = $this->skipReasonFor($resolution)) {
+            // Written to the ledger, a lost send being otherwise invisible; a pause is the admin's own record, kept once on the message.
             Log::info('Communication not dispatched: no sendable template', [
                 'trigger' => $trigger,
                 'team_id' => $teamId,
                 'source' => $resolution->source->value,
+                'reason' => $reason,
                 'recipients' => $communicables->count(),
             ]);
 
+            if ($reason !== EffectiveTemplateSource::SKIP_PAUSED) {
+                CommunicationSending::createSkipped($trigger, $communicables, $reason, array_merge($eventParams, [
+                    'team_id' => $teamId,
+                    'communication_teams' => $communicationTeams,
+                ]));
+            }
+
             return false;
         }
-
-        $eventParams = $event->getParams();
 
         // team_id is the sending's template/header team; communication_teams is the full set the send
         // is recorded against (the recipient team pivot) so it appears in every team, counted once.
@@ -110,6 +120,16 @@ class CommunicationDispatchService implements CommunicationDispatchServiceContra
         $resolution->group->notify($communicables, null, $params);
 
         return true;
+    }
+
+    /** Why this resolution reaches nobody, or null when it has a template to send. */
+    protected function skipReasonFor(EffectiveTemplateResolution $resolution): ?string
+    {
+        if (!$resolution->isSendable() || !$resolution->group) {
+            return $resolution->source->skipReason() ?? EffectiveTemplateSource::SKIP_NO_TEMPLATE;
+        }
+
+        return $resolution->group->sendableTemplates()->isEmpty() ? CommunicationTemplateGroup::SKIP_NO_SENDABLE_CHANNEL : null;
     }
 
     /**

@@ -163,6 +163,34 @@ class CommunicationSending extends Model
     }
 
     /**
+     * The sending of a trigger that went to nobody (no message, a paused one, no sendable channel): no template and no
+     * channel, each recipient SKIPPED with $reason. Having no channel, it closes nothing IsSendingSource::notSentFor() reads.
+     */
+    public static function createSkipped(string $trigger, Collection $communicables, string $reason, array $params = []): static
+    {
+        return DB::transaction(function () use ($trigger, $communicables, $reason, $params) {
+            $communicationSending = new static;
+            $communicationSending->status = CommunicationSendingStatus::SKIPPED;
+            $communicationSending->team_id = $params['team_id'] ?? null;
+            $communicationSending->trigger = $trigger;
+            $communicationSending->recipients_count = $communicables->count();
+            $communicationSending->source()->associate(($params['source'] ?? null) instanceof EloquentModel ? $params['source'] : null);
+            $communicationSending->is_test = empty($params['test']) ? 0 : 1;
+            $communicationSending->save();
+
+            $communicationSending->writeRecipientRows(
+                $communicables->values(),
+                $params['communication_teams'] ?? [],
+                $communicationSending->team_id,
+                CommunicationSendingRecipientStatus::SKIPPED,
+                $reason,
+            );
+
+            return $communicationSending;
+        });
+    }
+
+    /**
      * One recipient row per communicable, plus a team pivot row per team the send is recorded against
      * (the recipient's own declared teams when it implements HasCommunicationTeam, otherwise the
      * communication's teams). A send relevant to several teams is therefore counted once but appears
@@ -174,8 +202,13 @@ class CommunicationSending extends Model
      *
      * @param int[] $communicationTeams
      */
-    protected function writeRecipientRows(Collection $communicables, array $communicationTeams, ?int $templateTeamId): void
-    {
+    protected function writeRecipientRows(
+        Collection $communicables,
+        array $communicationTeams,
+        ?int $templateTeamId,
+        CommunicationSendingRecipientStatus $status = CommunicationSendingRecipientStatus::PENDING,
+        ?string $error = null,
+    ): void {
         $audit = $this->bulkAuditColumns();
         $teamsByPosition = [];
 
@@ -188,7 +221,8 @@ class CommunicationSending extends Model
                 $rows[] = $audit + [
                     'communication_sending_id' => $this->id,
                     'position' => $position,
-                    'status' => CommunicationSendingRecipientStatus::PENDING->value,
+                    'status' => $status->value,
+                    'error_message' => $error,
                     'is_test' => $this->is_test,
                     'name' => secureCallCb(fn () => (string) $communicable->label()) ?: null,
                 ] + static::identityColumns($communicable);
