@@ -117,9 +117,7 @@ class CommunicationDispatchService implements CommunicationDispatchServiceContra
             'teams_ids' => $this->notificationAudienceFor($eventParams, $communicationTeams, $teamId),
         ]))->getEnhancedContext();
 
-        $resolution->group->notify($communicables, null, $params);
-
-        return true;
+        return $resolution->group->notify($communicables, null, $params);
     }
 
     /** Why this resolution reaches nobody, or null when it has a template to send. */

@@ -67,7 +67,8 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
     }
     
     // ACTIONS
-    public function notify(array|Collection $communicables, $type = null, $params = [])
+    /** Whether at least one channel reached someone (SENT or PARTIAL); false when the send went to nobody. */
+    public function notify(array|Collection $communicables, $type = null, $params = []): bool
     {
         $communications = $this->sendableTemplates($type);
 
@@ -78,7 +79,7 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
                 'type' => $type,
             ]);
 
-            return;
+            return false;
         }
 
         // A channel that throws here sent nothing; the others still go out.
@@ -108,6 +109,8 @@ class CommunicationTemplateGroup extends Model implements HasPermissionKey
         if ($lastError && $delivered === 0) {
             throw $lastError;
         }
+
+        return $delivered > 0;
     }
 
     /** The templates that would go out: not drafts, on a channel the trigger is sent on. */

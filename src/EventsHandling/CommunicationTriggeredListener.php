@@ -110,7 +110,7 @@ class CommunicationTriggeredListener implements ShouldQueue
                 : [];
 
             try {
-                app(CommunicationDispatchServiceContract::class)->dispatchForTrigger(
+                $delivered = app(CommunicationDispatchServiceContract::class)->dispatchForTrigger(
                     $event::class,
                     $event,
                     $communicables,
@@ -122,6 +122,13 @@ class CommunicationTriggeredListener implements ShouldQueue
                 $this->releaseIdempotencyKey();
 
                 throw $e;
+            }
+
+            // A dispatch that reached nobody (every recipient failed or was skipped) delivered nothing,
+            // so its claim must not outlive the attempt either, otherwise a legitimate immediate resend
+            // is silently dropped as a duplicate.
+            if (!$delivered) {
+                $this->releaseIdempotencyKey();
             }
         } finally {
             HasSecurity::exitBypassContext();
