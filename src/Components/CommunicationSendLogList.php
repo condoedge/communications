@@ -7,6 +7,7 @@ use Condoedge\Communications\Models\CommunicationSendingRecipientStatus;
 use Condoedge\Communications\Models\CommunicationTemplateGroup;
 use Condoedge\Communications\Models\CommunicationType;
 use Condoedge\Utils\Kompo\Common\WhiteTable;
+use Kompo\Auth\Models\Teams\PermissionTypeEnum;
 use Kompo\Auth\Teams\Contracts\TeamHierarchyInterface;
 
 /**
@@ -29,6 +30,9 @@ class CommunicationSendLogList extends WhiteTable
     public function created()
     {
         $this->teamId = $this->prop('team_id') ?: currentTeamId();
+
+        abort_unless(auth()->user()?->hasPermission('Communication', PermissionTypeEnum::WRITE, [$this->teamId]), 403);
+
         $this->compact = (bool) $this->prop('compact');
         $this->isExport = $this->prop('is_export');
 
