@@ -13,6 +13,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Condoedge\Utils\Models\Model;
+use Kompo\Auth\Models\Teams\PermissionTypeEnum;
+use Kompo\Auth\Teams\Contracts\TeamHierarchyInterface;
 
 class CommunicationSending extends Model
 {
@@ -411,6 +413,32 @@ class CommunicationSending extends Model
     }
 
     // HELPERS
+
+    /**
+     * Who may open this sending's log: an admin, or a manager of a team at or above one it reached.
+     * Keyed only by the sending, so it holds however the component is booted.
+     */
+    public function visibleToUser($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $basis = $this->recipientTeamIds()
+            ->flatMap(fn ($teamId) => app(TeamHierarchyInterface::class)->getAncestorTeamIds((int) $teamId))
+            ->unique()->values()->all();
+
+        return $user->hasPermission('Communication', PermissionTypeEnum::WRITE, $basis);
+    }
+
+    /** Distinct team ids this sending is recorded against (its recipients' team pivot). */
+    public function recipientTeamIds(): Collection
+    {
+        return DB::table('communication_sending_recipient_teams as t')
+            ->join('communication_sending_recipients as r', 'r.id', '=', 't.communication_sending_recipient_id')
+            ->where('r.communication_sending_id', $this->id)
+            ->distinct()->pluck('t.team_id');
+    }
 
     /**
      * The teams one recipient is recorded against: its own declaration wins (the "each recipient in a

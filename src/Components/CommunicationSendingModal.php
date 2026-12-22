@@ -19,6 +19,8 @@ class CommunicationSendingModal extends Form
 
     public function created()
     {
+        abort_unless($this->model->visibleToUser(auth()->user()), 403);
+
         $this->sending = $this->model;
         $this->sending->load('recipients');
     }
