@@ -26,17 +26,18 @@ class HtmlMentionParser implements MentionParserInterface
 
     public function matchesMention(string $subject, string $varName): bool
     {
-        $label = $this->getMentionLabel($varName);
-
         if (preg_match($this->getHtmlMentionPattern($varName), $subject)) {
             return true;
         }
 
-        if ($label !== null && preg_match($this->getBacktickMentionPattern($label), $subject)) {
-            return true;
+        // Only a backtick mention is found by its label, so other texts skip translating it.
+        if (!str_contains($subject, '`')) {
+            return false;
         }
 
-        return false;
+        $label = $this->getMentionLabel($varName);
+
+        return $label !== null && preg_match($this->getBacktickMentionPattern($label), $subject);
     }
 
     public function replaceMention(string $subject, string $varName, string $replaceWith): string

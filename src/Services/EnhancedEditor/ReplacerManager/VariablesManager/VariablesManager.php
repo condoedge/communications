@@ -6,6 +6,10 @@ class VariablesManager
 {
     protected $variables = [];
     protected $rawVariables = [];
+
+    /** The raw variables by id, built on the first search after they are set. */
+    protected ?array $variablesById = null;
+
     protected $sectionParser = DefaultVarSection::class;
     protected $sectionClasses = [];
 
@@ -45,6 +49,8 @@ class VariablesManager
         $this->rawVariables[$group] = $varsEls;
 
         $this->variables[$group] = $varsEls;
+
+        $this->variablesById = null;
 
         return $this;
     }
@@ -97,9 +103,12 @@ class VariablesManager
         return collect($this->rawVariables)->flatten(2);
     }
 
+    /** The first variable declared with this id, or null. */
     public function searchVarById($id)
     {
-        return $this->getFlatRawVariables()->firstWhere('0', $id);
+        $this->variablesById ??= $this->getFlatRawVariables()->reverse()->keyBy('0')->all();
+
+        return $this->variablesById[$id] ?? null;
     }
 
     /**
